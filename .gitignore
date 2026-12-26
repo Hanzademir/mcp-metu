@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Environment & local secrets (NEVER commit credentials!)
+.env
+.env.*
+!.env.example
+*.token
+credentials.json
+
+# Local state & downloaded course materials
+.mcp-metu/
+downloads/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

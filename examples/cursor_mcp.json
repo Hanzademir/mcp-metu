@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "mcp-metu": {
+      "command": "uv",
+      "args": [
+        "--directory",
+        "/ABSOLUTE/PATH/TO/mcp-metu",
+        "run",
+        "mcp-metu",
+        "serve"
+      ]
+    }
+  }
+}

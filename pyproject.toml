@@ -1,0 +1,62 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mcp-metu"
+version = "0.1.0"
+description = "Model Context Protocol (MCP) server for METU (ODTÜ) student systems, starting with ODTUClass."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [
+    { name = "Hanzademir" },
+]
+keywords = ["mcp", "model-context-protocol", "metu", "odtu", "odtuclass", "moodle", "claude", "cursor", "antigravity"]
+dependencies = [
+    "beautifulsoup4>=4.12.0",
+    "httpx>=0.27.0",
+    "keyring>=25.0.0",
+    "mcp>=1.2.0,<2",
+    "pypdf>=5.0.0",
+    "python-docx>=1.1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-httpx>=0.35.0",
+    "ruff>=0.9.0",
+]
+
+[project.scripts]
+mcp-metu = "mcp_metu.cli:main"
+metu-mcp = "mcp_metu.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Hanzademir/mcp-metu"
+Repository = "https://github.com/Hanzademir/mcp-metu"
+Issues = "https://github.com/Hanzademir/mcp-metu/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mcp_metu"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.commitizen]
+name = "cz_conventional_commits"
+tag_format = "v$version"
+version_scheme = "pep440"
+version_provider = "pep621"
+update_changelog_on_bump = true
