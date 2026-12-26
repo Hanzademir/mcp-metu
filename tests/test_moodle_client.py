@@ -132,3 +132,28 @@ def test_download_file_injects_token(tmp_path: Path):
     assert dest.exists()
     assert dest.read_text(encoding="utf-8") == "Lecture notes content"
     assert "token=tok_dl" in seen_urls[0]
+
+
+def test_download_file_oversize_cleans_up_on_windows(tmp_path: Path):
+    settings = Settings(
+        odtuclass_url="https://odtuclass2026f.metu.edu.tr",
+        data_dir=tmp_path,
+        downloads_dir=tmp_path / "downloads",
+        state_file=tmp_path / "state.json",
+        max_download_bytes=10,
+    )
+    http = httpx.Client(
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, content=b"x" * 100))
+    )
+    client = ODTUClassClient(
+        credentials=Credentials(token="tok_dl"),
+        settings=settings,
+        http_client=http,
+    )
+
+    with pytest.raises(ODTUClassError, match="maximum download size"):
+        client.download_file(
+            "https://odtuclass2026f.metu.edu.tr/webservice/pluginfile.php/1/big.pdf",
+            course_id=101,
+        )
+    assert not (tmp_path / "downloads" / "course_101" / "big.pdf").exists()

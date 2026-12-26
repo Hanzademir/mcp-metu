@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,6 +19,10 @@ from mcp_metu.http_security import normalize_odtuclass_url, validate_metu_url
 
 MOODLE_MOBILE_SERVICE = "moodle_mobile_app"
 _INVALID_TOKEN_CODES = {"invalidtoken", "accessexception", "invalidrecord"}
+
+# Prevent httpx/httpcore from logging request URLs containing Moodle ?token=... query params.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 
 class ODTUClassError(RuntimeError):
@@ -562,16 +567,30 @@ class ODTUClassClient:
         dest = subdir / target_name
 
         total_bytes = 0
+        exceeded = False
         with self._http.stream("GET", authed_url) as resp:
             resp.raise_for_status()
+            content_length = resp.headers.get("content-length")
+            if (
+                content_length
+                and content_length.isdigit()
+                and int(content_length) > self._settings.max_download_bytes
+            ):
+                raise ODTUClassError(
+                    f"File exceeds maximum download size ({self._settings.max_download_bytes} bytes)."
+                )
             with dest.open("wb") as fh:
                 for chunk in resp.iter_bytes(chunk_size=65536):
                     total_bytes += len(chunk)
                     if total_bytes > self._settings.max_download_bytes:
-                        dest.unlink(missing_ok=True)
-                        raise ODTUClassError(
-                            f"File exceeds maximum download size ({self._settings.max_download_bytes} bytes)."
-                        )
+                        exceeded = True
+                        break
                     fh.write(chunk)
+
+        if exceeded:
+            dest.unlink(missing_ok=True)
+            raise ODTUClassError(
+                f"File exceeds maximum download size ({self._settings.max_download_bytes} bytes)."
+            )
 
         return dest
