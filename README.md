@@ -61,6 +61,14 @@ Kurulumda kaydettiğin ODTÜ kullanıcı adı ve şifresiyle `imap.metu.edu.tr` 
 
 Mail göndermeyi kapatmak için `MCP_METU_MAIL_WRITES=0` ayarlayabilirsin.
 
+### ODTÜ yemekhane menüsü
+
+`kafeterya.metu.edu.tr` üzerinden seçilen günün kahvaltı, öğle, akşam ve vejetaryen menüsünü getirir, giriş gerektirmez.
+
+| Araç | Açıklama |
+| :--- | :--- |
+| `get_cafeteria_menu` | Bugünün, yarının veya verilen bir tarihin (`YYYY-MM-DD`, `DD/MM/YYYY`) yemekhane menüsünü ve aylık menü PDF bağlantısını getirir |
+
 ## Kurulum
 
 Python 3.11+ ve [`uv`](https://docs.astral.sh/uv/) gerekir.

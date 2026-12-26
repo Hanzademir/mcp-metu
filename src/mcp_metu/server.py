@@ -9,6 +9,7 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 
 from mcp_metu.academic_calendar import AcademicCalendarClient
+from mcp_metu.cafeteria import CafeteriaClient
 from mcp_metu.config import get_settings
 from mcp_metu.file_reader import extract_text_from_file
 from mcp_metu.mail_client import MetuMailClient, MetuMailError
@@ -27,6 +28,21 @@ mcp = FastMCP(
 _client: ODTUClassClient | None = None
 _calendar_client: AcademicCalendarClient | None = None
 _mail_client: MetuMailClient | None = None
+_cafeteria_client: CafeteriaClient | None = None
+
+
+def get_cafeteria_client() -> CafeteriaClient:
+    """Return a lazily initialized shared CafeteriaClient instance."""
+    global _cafeteria_client
+    if _cafeteria_client is None:
+        _cafeteria_client = CafeteriaClient()
+    return _cafeteria_client
+
+
+def set_cafeteria_client(client: CafeteriaClient | None) -> None:
+    """Override the shared METU cafeteria client (used in tests)."""
+    global _cafeteria_client
+    _cafeteria_client = client
 
 
 def get_mail_client() -> MetuMailClient:
@@ -519,6 +535,17 @@ def mail_send_email(
         }
     result = get_mail_client().send_email(to=to, subject=subject, body=body, cc=cc)
     return {"dry_run": False, "executed": True, **result}
+
+
+@mcp.tool()
+def get_cafeteria_menu(date: str | None = None, lang: str = "tr") -> dict[str, Any]:
+    """Fetch the METU cafeteria daily menu (breakfast, lunch, dinner, vegetarian options) from kafeterya.metu.edu.tr.
+
+    Args:
+        date: Optional date in YYYY-MM-DD, DD/MM/YYYY, 'today'/'bugün', or 'tomorrow'/'yarın'. Defaults to today.
+        lang: 'tr' (default) or 'en'.
+    """
+    return get_cafeteria_client().get_menu(target_date=date, lang=lang)
 
 
 def run_server() -> None:
