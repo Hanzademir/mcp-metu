@@ -85,6 +85,10 @@ Kıbrıs Kampüsü için `cet.ncc.metu.edu.tr` sistemine ODTÜ CAS üzerinden gi
 | `cet_get_my_exams` | ODTÜClass'taki kayıtlı derslerini otomatik eşleştirip sadece kendi sınav tarihlerini ve dersliklerini getirir |
 | `cet_get_student_schedule` | CET üzerindeki kişisel haftalık ders programını getirir |
 
+### Çalışma kitabı şablonu (MCP Prompt ve Resource)
+
+Ders notlarından ve önerilen sorulardan A4 baskıya/tablete uygun çalışma kitabı üretmek için sunucuda yerleşik `course_study_workbook` prompt'u, `metu://templates/study-workbook-style` kaynağı ve [`skills/metu-study-guide/SKILL.md`](skills/metu-study-guide/SKILL.md) skill dosyası bulunur. İlk sayfada sıfırdan konu özeti kartları (`BÖLÜM 0`), sonraki sayfalarda sayfa başına 6 karışık soru, ipucu bandı, çözüm alanı ve sayfa altı cevap anahtarı düzenini uygular.
+
 ## Kurulum (adım adım)
 
 Önce bilgisayarında Python 3.11+ ve [`uv`](https://docs.astral.sh/uv/) kurulu olmalı. Windows kullanıyorsan PowerShell'de `winget install astral-sh.uv` komutuyla `uv` kurabilirsin.

@@ -16,13 +16,17 @@ from mcp_metu.file_reader import extract_text_from_file
 from mcp_metu.mail_client import MetuMailClient, MetuMailError, resolve_mail_footer
 from mcp_metu.moodle_client import ODTUClassClient, ODTUClassError
 from mcp_metu.state import diff_snapshots, load_snapshot, save_snapshot
+from mcp_metu.study_template import STUDY_WORKBOOK_STYLE_GUIDE, build_study_workbook_prompt
 
 mcp = FastMCP(
     "mcp-metu",
     instructions=(
-        "MCP server for METU (ODTÜ) ODTUClass. Use these tools to inspect enrolled courses, "
-        "course materials, assignments, submission statuses, grades, announcements, forums, "
-        "quizzes, upcoming deadlines, and downloaded lecture files."
+        "MCP server for METU (ODTÜ) ODTUClass, Academic Calendar, METU Mail, Cafeteria, "
+        "and METU NCC CET. Use these tools to inspect courses, materials, assignments, grades, "
+        "announcements, exams, emails, and campus menus. Whenever the user asks to generate "
+        "course study guides, exam prep sheets, or problem workbooks, read the "
+        "`metu://templates/study-workbook-style` resource (or use the `course_study_workbook` "
+        "prompt) and follow its unslopped A4 workbook layout strictly."
     ),
 )
 
@@ -628,6 +632,23 @@ def cet_get_my_exams(
 def cet_get_student_schedule() -> dict[str, list[dict[str, str]]]:
     """Fetch the student's personal weekly timetable from METU NCC CET (student_schedule.php)."""
     return get_cet_client().get_student_schedule()
+
+
+@mcp.resource("metu://templates/study-workbook-style")
+def study_workbook_style_resource() -> str:
+    """Unslopped A4 course study workbook design specification (BÖLÜM 0 + 2x3 shuffled BÖLÜM 1)."""
+    return STUDY_WORKBOOK_STYLE_GUIDE
+
+
+@mcp.prompt()
+def course_study_workbook(course: str, scope: str = "final") -> str:
+    """Generate an unslopped A4 mixed study workbook (HTML + PDF) from ODTUClass materials.
+
+    Args:
+        course: Course code or name (e.g. 'MAT 219', 'CNG 213').
+        scope: Exam or topic scope (e.g. 'final', 'midterm 2 sonrası', 'chapter 6').
+    """
+    return build_study_workbook_prompt(course=course, scope=scope)
 
 
 def run_server() -> None:
