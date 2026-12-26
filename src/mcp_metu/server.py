@@ -11,6 +11,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp_metu.academic_calendar import AcademicCalendarClient
 from mcp_metu.config import get_settings
 from mcp_metu.file_reader import extract_text_from_file
+from mcp_metu.mail_client import MetuMailClient, MetuMailError
 from mcp_metu.moodle_client import ODTUClassClient, ODTUClassError
 from mcp_metu.state import diff_snapshots, load_snapshot, save_snapshot
 
@@ -25,6 +26,21 @@ mcp = FastMCP(
 
 _client: ODTUClassClient | None = None
 _calendar_client: AcademicCalendarClient | None = None
+_mail_client: MetuMailClient | None = None
+
+
+def get_mail_client() -> MetuMailClient:
+    """Return a lazily initialized shared MetuMailClient instance."""
+    global _mail_client
+    if _mail_client is None:
+        _mail_client = MetuMailClient()
+    return _mail_client
+
+
+def set_mail_client(client: MetuMailClient | None) -> None:
+    """Override the shared METU mail client (used in tests)."""
+    global _mail_client
+    _mail_client = client
 
 
 def get_calendar_client() -> AcademicCalendarClient:
@@ -431,6 +447,78 @@ def get_academic_calendar(
         upcoming_only=upcoming_only,
         lang=lang,
     )
+
+
+def _require_mail_writes() -> None:
+    if not get_settings().mail_writes_enabled:
+        raise MetuMailError("METU mail write tools are disabled (MCP_METU_MAIL_WRITES=0).")
+
+
+@mcp.tool()
+def mail_list_folders() -> list[str]:
+    """List mailbox folders in the student's METU email account."""
+    return get_mail_client().list_folders()
+
+
+@mcp.tool()
+def mail_list_messages(
+    folder: str = "INBOX",
+    limit: int = 20,
+    unread_only: bool = False,
+    query: str | None = None,
+) -> list[dict[str, Any]]:
+    """List or search recent emails in the student's METU mailbox.
+
+    Args:
+        folder: Mailbox folder name (default 'INBOX').
+        limit: Maximum number of emails to return (1..50).
+        unread_only: If True, only returns unread messages.
+        query: Optional text search filter.
+    """
+    return get_mail_client().list_messages(
+        folder=folder,
+        limit=limit,
+        unread_only=unread_only,
+        query=query,
+    )
+
+
+@mcp.tool()
+def mail_read_message(uid: str, folder: str = "INBOX") -> dict[str, Any]:
+    """Read the full body and attachment list of a METU email by UID (does not mark as read)."""
+    return get_mail_client().read_message(uid, folder=folder)
+
+
+@mcp.tool()
+def mail_send_email(
+    to: list[str],
+    subject: str,
+    body: str,
+    cc: list[str] | None = None,
+    confirm: bool = False,
+) -> dict[str, Any]:
+    """Send an email from the student's METU account (dry-run unless confirm=True).
+
+    Safety: always show recipients, subject, and body to the user and ask for explicit
+    confirmation before calling again with `confirm=True`.
+    """
+    _require_mail_writes()
+    preview = {
+        "from": get_mail_client().sender_address,
+        "to": to,
+        "cc": cc or [],
+        "subject": subject,
+        "body": body,
+    }
+    if not confirm:
+        return {
+            "dry_run": True,
+            "action": "mail_send_email",
+            "preview": preview,
+            "instruction": "Show this email preview to the user and ask for explicit confirmation before calling again with confirm=True.",
+        }
+    result = get_mail_client().send_email(to=to, subject=subject, body=body, cc=cc)
+    return {"dry_run": False, "executed": True, **result}
 
 
 def run_server() -> None:
