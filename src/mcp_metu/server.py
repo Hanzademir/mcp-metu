@@ -12,7 +12,7 @@ from mcp_metu.academic_calendar import AcademicCalendarClient
 from mcp_metu.cafeteria import CafeteriaClient
 from mcp_metu.config import get_settings
 from mcp_metu.file_reader import extract_text_from_file
-from mcp_metu.mail_client import MetuMailClient, MetuMailError
+from mcp_metu.mail_client import MetuMailClient, MetuMailError, resolve_mail_footer
 from mcp_metu.moodle_client import ODTUClassClient, ODTUClassError
 from mcp_metu.state import diff_snapshots, load_snapshot, save_snapshot
 
@@ -511,20 +511,27 @@ def mail_send_email(
     subject: str,
     body: str,
     cc: list[str] | None = None,
+    lang: str | None = None,
     confirm: bool = False,
 ) -> dict[str, Any]:
     """Send an email from the student's METU account (dry-run unless confirm=True).
+
+    Automatically appends a tiny footer ('metu-mcp ile gönderildi' for Turkish or
+    'sent with metu-mcp' for English). Pass `lang='tr'` or `lang='en'` matching the
+    user's prompt language, or omit to auto-detect from the email text.
 
     Safety: always show recipients, subject, and body to the user and ask for explicit
     confirmation before calling again with `confirm=True`.
     """
     _require_mail_writes()
+    footer = resolve_mail_footer(subject, body, lang=lang)
     preview = {
         "from": get_mail_client().sender_address,
         "to": to,
         "cc": cc or [],
         "subject": subject,
         "body": body,
+        "footer": footer,
     }
     if not confirm:
         return {
@@ -533,7 +540,7 @@ def mail_send_email(
             "preview": preview,
             "instruction": "Show this email preview to the user and ask for explicit confirmation before calling again with confirm=True.",
         }
-    result = get_mail_client().send_email(to=to, subject=subject, body=body, cc=cc)
+    result = get_mail_client().send_email(to=to, subject=subject, body=body, cc=cc, lang=lang)
     return {"dry_run": False, "executed": True, **result}
 
 

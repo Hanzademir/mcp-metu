@@ -6,10 +6,14 @@ from mcp_metu import server
 from mcp_metu.credentials import Credentials
 from mcp_metu.http_security import SecurityError
 from mcp_metu.mail_client import (
+    FOOTER_EN,
+    FOOTER_TR,
     MetuMailClient,
     MetuMailError,
+    build_outgoing_email,
     decode_mime_header,
     extract_email_body_and_attachments,
+    resolve_mail_footer,
 )
 
 
@@ -47,6 +51,7 @@ def test_mail_send_dry_run_and_kill_switch(monkeypatch):
         )
         assert res["dry_run"] is True
         assert res["preview"]["from"] == "e123456@metu.edu.tr"
+        assert res["preview"]["footer"] == FOOTER_EN
 
         monkeypatch.setenv("MCP_METU_MAIL_WRITES", "0")
         with pytest.raises(MetuMailError, match="disabled"):
@@ -58,3 +63,23 @@ def test_mail_send_dry_run_and_kill_switch(monkeypatch):
             )
     finally:
         server.set_mail_client(None)
+
+
+def test_mail_footer_localization_and_html():
+    assert resolve_mail_footer("Deneme", "Merhaba hocam") == FOOTER_TR
+    assert resolve_mail_footer("Office hours", "Hello professor") == FOOTER_EN
+    assert resolve_mail_footer("Test", "Hi", lang="tr") == FOOTER_TR
+    assert resolve_mail_footer("Deneme", "Merhaba", lang="en") == FOOTER_EN
+
+    msg, footer = build_outgoing_email(
+        sender="e123456@metu.edu.tr",
+        to=["e123456@metu.edu.tr"],
+        subject="deneme",
+        body="Merhaba",
+    )
+    assert footer == FOOTER_TR
+    html_part = msg.get_body(preferencelist=("html",))
+    assert html_part is not None
+    html_content = html_part.get_content()
+    assert "font-size:11px" in html_content
+    assert FOOTER_TR in html_content

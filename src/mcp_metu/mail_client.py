@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import email
+import html as html_lib
 import imaplib
 import os
 import re
@@ -24,6 +25,62 @@ DEFAULT_SMTP_PORT = 465
 MAX_BODY_CHARS = 25_000
 
 _FOLDER_RE = re.compile(r'"(?P<name>[^"]+)"\s*$')
+_TR_CHAR_RE = re.compile(r"[çğıöşüÇĞİÖŞÜ]")
+_TR_WORD_RE = re.compile(
+    r"\b(?:merhaba|selam|hocam|saygilarimla|tesekkur|tesekkurler|iyi|gunler|calismalar|deneme|ders|odev|sinav|icin|ile|ve|bir)\b",
+    re.IGNORECASE,
+)
+
+FOOTER_TR = "metu-mcp ile gönderildi"
+FOOTER_EN = "sent with metu-mcp"
+
+
+def resolve_mail_footer(subject: str, body: str, *, lang: str | None = None) -> str:
+    """Choose Turkish or English footer based on explicit lang or message text."""
+    if lang:
+        norm = lang.strip().lower()
+        if norm.startswith("tr"):
+            return FOOTER_TR
+        if norm.startswith("en"):
+            return FOOTER_EN
+    combined = f"{subject} {body}"
+    if _TR_CHAR_RE.search(combined) or _TR_WORD_RE.search(combined):
+        return FOOTER_TR
+    return FOOTER_EN
+
+
+def build_outgoing_email(
+    *,
+    sender: str,
+    to: list[str],
+    subject: str,
+    body: str,
+    cc: list[str] | None = None,
+    lang: str | None = None,
+) -> tuple[EmailMessage, str]:
+    """Build a multipart/alternative EmailMessage with a tiny localized metu-mcp footer."""
+    footer = resolve_mail_footer(subject, body, lang=lang)
+    body_clean = body.rstrip()
+
+    msg = EmailMessage()
+    msg["From"] = sender
+    msg["To"] = ", ".join(to)
+    if cc:
+        msg["Cc"] = ", ".join(cc)
+    msg["Subject"] = subject
+
+    plain_full = f"{body_clean}\n\n--\n{footer}\n"
+    msg.set_content(plain_full)
+
+    escaped_body = html_lib.escape(body_clean).replace("\n", "<br>\n")
+    html_full = (
+        "<!DOCTYPE html><html><body>"
+        f'<div style="font-family:sans-serif;font-size:14px;line-height:1.5;">{escaped_body}</div>'
+        f'<p style="margin-top:16px;font-size:11px;color:#888888;">{html_lib.escape(footer)}</p>'
+        "</body></html>"
+    )
+    msg.add_alternative(html_full, subtype="html")
+    return msg, footer
 
 
 class MetuMailError(RuntimeError):
@@ -288,21 +345,23 @@ class MetuMailClient:
         subject: str,
         body: str,
         cc: list[str] | None = None,
+        lang: str | None = None,
     ) -> dict[str, Any]:
-        """Send an email via METU SMTP (465/SSL)."""
+        """Send an email via METU SMTP (465/SSL) with a tiny localized metu-mcp footer."""
         username, password = self._require_login()
         recipients = [addr.strip() for addr in to if addr.strip()]
         cc_list = [addr.strip() for addr in (cc or []) if addr.strip()]
         if not recipients:
             raise MetuMailError("At least one recipient email address is required.")
 
-        msg = EmailMessage()
-        msg["From"] = self.sender_address
-        msg["To"] = ", ".join(recipients)
-        if cc_list:
-            msg["Cc"] = ", ".join(cc_list)
-        msg["Subject"] = subject
-        msg.set_content(body)
+        msg, footer = build_outgoing_email(
+            sender=self.sender_address,
+            to=recipients,
+            subject=subject,
+            body=body,
+            cc=cc_list,
+            lang=lang,
+        )
 
         ctx = ssl.create_default_context()
         with smtplib.SMTP_SSL(
@@ -320,4 +379,5 @@ class MetuMailClient:
             "to": recipients,
             "cc": cc_list,
             "subject": subject,
+            "footer": footer,
         }
