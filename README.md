@@ -75,6 +75,16 @@ Mail göndermeyi kapatmak için `MCP_METU_MAIL_WRITES=0` ayarlayabilirsin.
 | :--- | :--- |
 | `get_cafeteria_menu` | Bugünün, yarının veya verilen bir tarihin (`YYYY-MM-DD`, `DD/MM/YYYY`) yemekhane menüsünü ve aylık menü PDF bağlantısını getirir |
 
+### ODTÜ KKK CET (sınav takvimi ve ders programı)
+
+Kıbrıs Kampüsü için `cet.ncc.metu.edu.tr` sistemine ODTÜ CAS üzerinden giriş yapıp vize/final sınav tarihlerini, saatlerini, dersliklerini ve haftalık programı getirir.
+
+| Araç | Açıklama |
+| :--- | :--- |
+| `cet_get_exam_schedule` | Tüm vize (`midterm`), final (`final`) veya tüm (`all`) sınavları ders koduna göre filtreleyerek listeler |
+| `cet_get_my_exams` | ODTÜClass'taki kayıtlı derslerini otomatik eşleştirip sadece kendi sınav tarihlerini ve dersliklerini getirir |
+| `cet_get_student_schedule` | CET üzerindeki kişisel haftalık ders programını getirir |
+
 ## Kurulum (adım adım)
 
 Önce bilgisayarında Python 3.11+ ve [`uv`](https://docs.astral.sh/uv/) kurulu olmalı. Windows kullanıyorsan PowerShell'de `winget install astral-sh.uv` komutuyla `uv` kurabilirsin.

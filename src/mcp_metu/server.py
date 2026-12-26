@@ -10,6 +10,7 @@ from mcp.server.fastmcp import FastMCP
 
 from mcp_metu.academic_calendar import AcademicCalendarClient
 from mcp_metu.cafeteria import CafeteriaClient
+from mcp_metu.cet_client import MetuCetClient, extract_course_codes
 from mcp_metu.config import get_settings
 from mcp_metu.file_reader import extract_text_from_file
 from mcp_metu.mail_client import MetuMailClient, MetuMailError, resolve_mail_footer
@@ -29,6 +30,21 @@ _client: ODTUClassClient | None = None
 _calendar_client: AcademicCalendarClient | None = None
 _mail_client: MetuMailClient | None = None
 _cafeteria_client: CafeteriaClient | None = None
+_cet_client: MetuCetClient | None = None
+
+
+def get_cet_client() -> MetuCetClient:
+    """Return a lazily initialized shared MetuCetClient instance."""
+    global _cet_client
+    if _cet_client is None:
+        _cet_client = MetuCetClient()
+    return _cet_client
+
+
+def set_cet_client(client: MetuCetClient | None) -> None:
+    """Override the shared METU NCC CET client (used in tests)."""
+    global _cet_client
+    _cet_client = client
 
 
 def get_cafeteria_client() -> CafeteriaClient:
@@ -553,6 +569,57 @@ def get_cafeteria_menu(date: str | None = None, lang: str = "tr") -> dict[str, A
         lang: 'tr' (default) or 'en'.
     """
     return get_cafeteria_client().get_menu(target_date=date, lang=lang)
+
+
+@mcp.tool()
+def cet_get_exam_schedule(
+    exam_type: str = "final",
+    course: str | None = None,
+    upcoming_only: bool = False,
+) -> list[dict[str, Any]]:
+    """Fetch METU NCC (Cyprus) exam dates, times, and classrooms from cet.ncc.metu.edu.tr.
+
+    Args:
+        exam_type: 'final' (default), 'midterm', or 'all'.
+        course: Optional course code filter (e.g. 'MAT 219', 'CNG213').
+        upcoming_only: If True, only returns exams on or after today.
+    """
+    return get_cet_client().get_exam_schedule(
+        exam_type=exam_type,
+        course=course,
+        upcoming_only=upcoming_only,
+    )
+
+
+@mcp.tool()
+def cet_get_my_exams(
+    exam_type: str = "all",
+    upcoming_only: bool = True,
+) -> dict[str, Any]:
+    """Fetch METU NCC CET exam dates automatically filtered to the student's enrolled ODTUClass courses.
+
+    Args:
+        exam_type: 'all' (default), 'final', or 'midterm'.
+        upcoming_only: If True (default), only returns upcoming exams.
+    """
+    courses = get_client().get_courses()
+    codes = extract_course_codes(courses)
+    exams = get_cet_client().get_exam_schedule(
+        exam_type=exam_type,
+        course_codes=codes,
+        upcoming_only=upcoming_only,
+    )
+    return {
+        "matched_course_codes": sorted(codes),
+        "count": len(exams),
+        "exams": exams,
+    }
+
+
+@mcp.tool()
+def cet_get_student_schedule() -> dict[str, list[dict[str, str]]]:
+    """Fetch the student's personal weekly timetable from METU NCC CET (student_schedule.php)."""
+    return get_cet_client().get_student_schedule()
 
 
 def run_server() -> None:
