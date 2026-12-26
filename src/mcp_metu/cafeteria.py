@@ -1,4 +1,4 @@
-"""METU (ODTÜ) cafeteria daily menu client for kafeterya.metu.edu.tr."""
+"""METU (ODTÜ) cafeteria & dining client for Ankara (kafeterya.metu.edu.tr) and NCC (ncc.metu.edu.tr)."""
 
 from __future__ import annotations
 
@@ -11,10 +11,16 @@ import httpx
 from bs4 import BeautifulSoup, Tag
 
 from mcp_metu.http_security import validate_metu_url
+from mcp_metu.profile import Campus, freshness_meta, resolve_campus
 
 CAFETERIA_URLS = {
     "tr": "https://kafeterya.metu.edu.tr/",
     "en": "https://kafeterya.metu.edu.tr/en",
+}
+
+NCC_DINING_URLS = {
+    "tr": "https://ncc.metu.edu.tr/tr/kampusta-yasam/alisveris-ve-yemek",
+    "en": "https://ncc.metu.edu.tr/campus-life/shopping-and-dining",
 }
 
 _SPACE_RE = re.compile(r"\s+")
@@ -55,7 +61,6 @@ def _extract_items_from_view(container: Tag | None) -> list[str]:
 
     view_content = container.find("div", class_="view-content", recursive=False)
     if view_content is None:
-        # Some Drupal themes wrap view-content one level deeper, but never inside another .view-yemek-listesi
         for child in container.find_all("div", class_="view-content"):
             if child.find_parent("div", class_="view-yemek-listesi") is container:
                 view_content = child
@@ -75,7 +80,6 @@ def _extract_items_from_view(container: Tag | None) -> list[str]:
     if items:
         return items
 
-    # Lunch uses Drupal node cards (<article><header><h2>...</h2></header>) plus optional vegetarian line.
     for heading in view_content.select("article h2"):
         text = _clean(heading.get_text(" ", strip=True))
         if text and text not in items:
@@ -90,13 +94,13 @@ def _extract_items_from_view(container: Tag | None) -> list[str]:
 
 
 class CafeteriaClient:
-    """Fetches daily METU cafeteria menus from kafeterya.metu.edu.tr."""
+    """Fetches daily METU Ankara cafeteria menus or METU NCC dining & canteen info."""
 
     def __init__(self, *, http_client: httpx.Client | None = None) -> None:
         self._http = http_client or httpx.Client(
             timeout=20.0,
             follow_redirects=True,
-            headers={"User-Agent": "mcp-metu/0.1.0"},
+            headers={"User-Agent": "pratik-odtu/0.2.0"},
         )
 
     def close(self) -> None:
@@ -107,11 +111,22 @@ class CafeteriaClient:
         *,
         target_date: str | None = None,
         lang: str = "tr",
+        campus: str | None = None,
         today: date | None = None,
     ) -> dict[str, Any]:
-        """Fetch breakfast, lunch, dinner, and monthly PDF link for a specific date."""
+        """Fetch cafeteria menu (Ankara) or campus dining & cafeteria venues (NCC)."""
         resolved = resolve_target_date(target_date, today=today)
+        resolved_campus: Campus = resolve_campus(campus)
         lang_key = "en" if lang.lower().startswith("en") else "tr"
+
+        if resolved_campus == "ncc":
+            url = validate_metu_url(NCC_DINING_URLS[lang_key])
+            resp = self._http.get(url)
+            resp.raise_for_status()
+            return self.parse_ncc_dining_html(
+                resp.text, resolved=resolved, source_url=str(resp.url)
+            )
+
         base_url = validate_metu_url(CAFETERIA_URLS[lang_key])
         date_param = resolved.strftime("%d/%m/%Y")
 
@@ -121,7 +136,7 @@ class CafeteriaClient:
 
     @staticmethod
     def parse_menu_html(html: str, *, resolved: date, source_url: str) -> dict[str, Any]:
-        """Parse kafeterya.metu.edu.tr HTML into structured meal lists."""
+        """Parse kafeterya.metu.edu.tr HTML into structured meal lists (Ankara)."""
         soup = BeautifulSoup(html, "html.parser")
         main_block = soup.find("div", class_="view-display-id-block")
 
@@ -143,6 +158,7 @@ class CafeteriaClient:
                 break
 
         return {
+            "campus": "ankara",
             "date": resolved.isoformat(),
             "date_formatted": resolved.strftime("%d/%m/%Y"),
             "source_url": source_url,
@@ -155,4 +171,60 @@ class CafeteriaClient:
                 "faculty_club": faculty_club,
             },
             "has_menu": any((breakfast, lunch, dinner, cafe, faculty_club)),
+            "_meta": freshness_meta(source_url, campus="ankara"),
+        }
+
+    @staticmethod
+    def parse_ncc_dining_html(html: str, *, resolved: date, source_url: str) -> dict[str, Any]:
+        """Parse ncc.metu.edu.tr dining & shopping page into structured NCC venues."""
+        soup = BeautifulSoup(html, "html.parser")
+        main = soup.find("main") or soup.find("article") or soup.body
+        lines: list[str] = []
+        if main:
+            for raw_line in main.get_text("\n", strip=True).splitlines():
+                cleaned = _clean(raw_line)
+                if cleaned and cleaned not in lines:
+                    lines.append(cleaned)
+
+        venues: list[str] = []
+        overview_parts: list[str] = []
+        for line in lines:
+            low = line.lower()
+            if any(
+                k in low
+                for k in (
+                    "kantin",
+                    "kafe",
+                    "cafe",
+                    "tchibo",
+                    "market",
+                    "macro",
+                    "yemekhane",
+                    "restoran",
+                    "dining",
+                    "canteen",
+                    "telefon:",
+                    "+90 392",
+                )
+            ):
+                if len(line) <= 140:
+                    venues.append(line)
+                else:
+                    overview_parts.append(line)
+            elif len(line) > 80 and len(overview_parts) < 2:
+                overview_parts.append(line)
+
+        return {
+            "campus": "ncc",
+            "date": resolved.isoformat(),
+            "date_formatted": resolved.strftime("%d/%m/%Y"),
+            "source_url": source_url,
+            "overview": " ".join(overview_parts)[:800],
+            "venues": venues[:25],
+            "note": (
+                "ODTÜ KKK günlük tabldot menüsü web yerine METU NCC mobil uygulaması ve "
+                "yemekhane panosunda yayınlanmaktadır; yukarıdaki liste güncel kampüs içi "
+                "yemekhane, kantin ve market işletmeleridir."
+            ),
+            "_meta": freshness_meta(source_url, campus="ncc"),
         }

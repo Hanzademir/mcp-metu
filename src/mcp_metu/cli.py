@@ -1,4 +1,4 @@
-"""CLI for mcp-metu: setup, doctor, config generation, logout, and MCP server."""
+"""CLI for metu-mcp: setup, campus selection, doctor, config generation, logout, and MCP server."""
 
 from __future__ import annotations
 
@@ -18,11 +18,32 @@ from mcp_metu.credentials import (
 )
 from mcp_metu.http_security import SecurityError, normalize_odtuclass_url
 from mcp_metu.moodle_client import ODTUClassClient, ODTUClassError
+from mcp_metu.profile import get_campus_profile, save_campus
 from mcp_metu.server import run_server
 
 
+def _prompt_campus_choice() -> dict[str, str]:
+    """Ask the student which METU campus they attend and save their default preference."""
+    current = get_campus_profile()
+    default_num = "2" if current["campus"] == "ncc" else "1"
+    print("\nHangi ODTÜ kampüsünde okuyorsunuz?")
+    print("  1) Ankara Kampüsü")
+    print("  2) Kuzey Kıbrıs Kampüsü (KKK / NCC)")
+    while True:
+        raw = input(f"Seçiminiz [1/2, varsayılan {default_num}]: ").strip() or default_num
+        try:
+            saved = save_campus(raw)
+            print(
+                f"  Aktif kampüs : {saved['label_tr']} "
+                "(aksi belirtilmedikçe tüm araçlar bu kampüse göre çalışır)"
+            )
+            return saved
+        except ValueError:
+            print("Lütfen '1' (Ankara) veya '2' (Kıbrıs / NCC) yazın.")
+
+
 def _cmd_setup() -> int:
-    print(f"mcp-metu v{__version__} — ODTUClass Kurulumu")
+    print(f"metu-mcp v{__version__} — ODTÜ Kurulumu")
     print("Şifreniz yalnızca işletim sisteminin kasa sisteminde (Keyring) saklanır")
     print("ve sadece *.metu.edu.tr adresine gönderilir.\n")
 
@@ -62,10 +83,13 @@ def _cmd_setup() -> int:
         print(f"  Site      : {info.get('sitename')}")
         print(f"  Kullanıcı : {info.get('fullname')} ({info.get('username')})")
         print(f"  Token     : Kaydedildi ({len(token)} karakter)")
+
+        _prompt_campus_choice()
+
         print("\nŞimdi istemciniz için yapılandırmayı görmek üzere şunu çalıştırabilirsiniz:")
-        print("  mcp-metu config cursor")
-        print("  mcp-metu config claude")
-        print("  mcp-metu config antigravity")
+        print("  metu-mcp config cursor")
+        print("  metu-mcp config claude")
+        print("  metu-mcp config antigravity")
         return 0
     except ODTUClassError as exc:
         print(f"Giriş başarısız: {exc}", file=sys.stderr)
@@ -74,10 +98,29 @@ def _cmd_setup() -> int:
         client.close()
 
 
+def _cmd_campus(choice: str | None) -> int:
+    if choice:
+        try:
+            saved = save_campus(choice)
+        except ValueError as exc:
+            print(f"Hata: {exc}", file=sys.stderr)
+            return 1
+        print(f"Aktif kampüs güncellendi: {saved['label_tr']} ({saved['campus']})")
+        return 0
+
+    profile = get_campus_profile()
+    print(f"Aktif kampüs : {profile['label_tr']} ({profile['campus']})")
+    print(f"Kaynak       : {profile['source']}")
+    print("Değiştirmek için: metu-mcp campus ankara  veya  metu-mcp campus ncc")
+    return 0
+
+
 def _cmd_doctor() -> int:
     creds = load_credentials()
     settings = get_settings(base_url_override=creds.base_url)
-    print(f"mcp-metu v{__version__} — Doctor")
+    profile = get_campus_profile()
+    print(f"metu-mcp v{__version__} — Doctor")
+    print(f"  Aktif kampüs  : {profile['label_tr']} ({profile['campus']})")
     print(f"  ODTUClass URL : {settings.odtuclass_url}")
     print(f"  Veri klasörü  : {settings.data_dir}")
     print(f"  Kullanıcı     : {creds.username or '(ayarlanmamış)'}")
@@ -96,7 +139,7 @@ def _cmd_doctor() -> int:
             print(f"  Giriş durumu  : OK ({info.get('fullname')})")
             print(f"  Kayıtlı ders  : {len(courses)}")
         else:
-            print("  Giriş durumu  : Kimlik bilgisi yok (`mcp-metu setup` çalıştırın)")
+            print("  Giriş durumu  : Kimlik bilgisi yok (`metu-mcp setup` çalıştırın)")
         return 0
     except Exception as exc:
         print(f"  Hata          : {exc}", file=sys.stderr)
@@ -107,24 +150,24 @@ def _cmd_doctor() -> int:
 
 def _cmd_logout() -> int:
     clear_credentials()
-    print("Kaydedilmiş tüm mcp-metu kimlik bilgileri sistem kasasından silindi.")
+    print("Kaydedilmiş tüm metu-mcp kimlik bilgileri sistem kasasından silindi.")
     return 0
 
 
 def _resolve_command_entry() -> dict[str, object]:
-    exe = shutil.which("mcp-metu")
+    exe = shutil.which("metu-mcp")
     if exe:
         return {"command": exe, "args": ["serve"]}
-    return {"command": "uv", "args": ["run", "mcp-metu", "serve"]}
+    return {"command": "uv", "args": ["run", "metu-mcp", "serve"]}
 
 
 def _cmd_config(client_name: str) -> int:
     entry = _resolve_command_entry()
-    payload = {"mcpServers": {"mcp-metu": entry}}
+    payload = {"mcpServers": {"metu-mcp": entry}}
 
     hints = {
         "cursor": "Cursor -> .cursor/mcp.json veya ~/.cursor/mcp.json",
-        "claude": "Claude Desktop -> claude_desktop_config.json (veya Claude Code: `claude mcp add mcp-metu -- mcp-metu serve`)",
+        "claude": "Claude Desktop -> claude_desktop_config.json (veya Claude Code: `claude mcp add metu-mcp -- metu-mcp serve`)",
         "antigravity": "Antigravity -> ~/.gemini/antigravity/mcp_config.json",
     }
     print(f"# {hints.get(client_name, client_name)}")
@@ -134,16 +177,26 @@ def _cmd_config(client_name: str) -> int:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
-        prog="mcp-metu",
-        description="METU (ODTÜ) ODTUClass MCP sunucusu ve CLI aracı.",
+        prog="metu-mcp",
+        description="metu-mcp: ODTÜ Ankara ve Kuzey Kıbrıs (NCC) MCP sunucusu ve CLI aracı.",
     )
-    parser.add_argument("--version", action="version", version=f"mcp-metu {__version__}")
+    parser.add_argument("--version", action="version", version=f"metu-mcp {__version__}")
     sub = parser.add_subparsers(dest="command")
 
     sub.add_parser("serve", help="MCP sunucusunu stdio üzerinden başlat (varsayılan)")
-    sub.add_parser("setup", help="ODTUClass hesap bilgilerini güvenli şekilde kaydet ve test et")
+    sub.add_parser("setup", help="ODTÜ hesap bilgilerini ve kampüs tercihini kaydet ve test et")
     sub.add_parser("doctor", help="ODTUClass bağlantısını ve yapılandırmayı doğrula")
     sub.add_parser("logout", help="Kaydedilmiş kimlik bilgilerini sil")
+
+    campus_parser = sub.add_parser(
+        "campus", help="Varsayılan kampüsü görüntüle veya değiştir (ankara / ncc)"
+    )
+    campus_parser.add_argument(
+        "name",
+        nargs="?",
+        default=None,
+        help="Kampüs seçimi: ankara veya ncc (kibris)",
+    )
 
     cfg_parser = sub.add_parser(
         "config", help="Cursor, Claude veya Antigravity MCP config çıktısı üret"
@@ -162,6 +215,8 @@ def main(argv: list[str] | None = None) -> None:
         return
     if cmd == "setup":
         raise SystemExit(_cmd_setup())
+    if cmd == "campus":
+        raise SystemExit(_cmd_campus(args.name))
     if cmd == "doctor":
         raise SystemExit(_cmd_doctor())
     if cmd == "logout":

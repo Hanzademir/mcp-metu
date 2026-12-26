@@ -3,9 +3,9 @@ requires = ["hatchling>=1.25.0"]
 build-backend = "hatchling.build"
 
 [project]
-name = "mcp-metu"
-version = "0.1.0"
-description = "Model Context Protocol (MCP) server for METU (ODTÜ) student systems, starting with ODTUClass."
+name = "metu-mcp"
+version = "0.2.0"
+description = "metu-mcp: ODTÜ Ankara ve Kuzey Kıbrıs (NCC) kampüsleri için MCP sunucusu (ODTUClass, Mail, CET, Takvim, Yemekhane, Ring, Mediko, Katalog, GPA)."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -30,8 +30,8 @@ dev = [
 ]
 
 [project.scripts]
-mcp-metu = "mcp_metu.cli:main"
 metu-mcp = "mcp_metu.cli:main"
+mcp-metu = "mcp_metu.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/Hanzademir/mcp-metu"

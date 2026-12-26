@@ -1,10 +1,10 @@
-# mcp-metu
+# metu-mcp
 
-ODTÜ öğrencileri için yerel çalışan, resmi olmayan bir Model Context Protocol (MCP) sunucusu. ODTÜClass derslerini, ödevlerini, notlarını, duyurularını, ODTÜ akademik takvimini, yemekhane menüsünü ve ODTÜ e-postalarını Cursor, Claude (Desktop veya Code) ve Antigravity üzerinden doğrudan sorgulayabilir, onay vererek işlem yaptırabilirsin.
+ODTÜ Ankara ve Kuzey Kıbrıs (KKK / NCC) öğrencileri için yerel çalışan, resmi olmayan bir Model Context Protocol (MCP) sunucusu. ODTÜClass derslerini, ödevlerini, notlarını, duyurularını, ODTÜ e-postalarını, CET sınav takvimini, akademik takvimi (`.ics` dahil), yemekhaneyi, canlı ringleri, Mediko doktor durumunu, otopark kurallarını, ders kataloğunu ve yönetmeliğe uygun GPA hesabını Cursor, Claude (Desktop veya Code) ve Antigravity üzerinden doğrudan kullanabilirsin.
 
-> Bu proje Orta Doğu Teknik Üniversitesi (ODTÜ / METU) veya ODTÜ Bilgi İşlem Daire Başkanlığı (BİDB) ile ilişkili değildir. Bağımsız, açık kaynaklı bir öğrenci projesidir.
+> Bu proje Orta Doğu Teknik Üniversitesi (ODTÜ / METU) veya ODTÜ Bilgi İşlem Daire Başkanlığı (BİDB) ile ilişkili değildir. Bağımsız, açık kaynaklı bir öğrenci projesidir. Kamuya açık sayfalardan gelen her yanıtta resmi kaynak bağlantısı ve son kontrol saati yer alır; kritik tarih ve kuralları mutlaka resmi bağlantıdan teyit et.
 
-![mcp-metu tanıtımı](docs/demo.gif)
+![metu-mcp tanıtımı](docs/demo.gif)
 
 [Tam çözünürlüklü tanıtım videosu (MP4)](docs/demo.mp4)
 
@@ -45,14 +45,44 @@ Hesapta değişiklik yapan her araç varsayılan olarak `confirm=False` ile çal
 
 Yazma araçlarını tamamen kapatmak için `MCP_METU_ODTUCLASS_WRITES=0` ortam değişkenini ayarlayabilirsin.
 
-### ODTÜ akademik takvim
+### Kampüs profili (Ankara & Kuzey Kıbrıs / NCC)
 
-Resmi ÖİDB (`oidb.metu.edu.tr`) sayfalarından güncel akademik yıl takvimini okur, giriş gerektirmez.
+Kurulumda (`metu-mcp setup`) hangi kampüste okuduğun sorulur. **Kıbrıs (NCC)** seçtiğinde aksi belirtilmedikçe tüm kampüs araçları otomatik olarak ODTÜ KKK kaynaklarını (`ncc.metu.edu.tr`, `cet.ncc.metu.edu.tr`), **Ankara** seçtiğinde ise Ankara kaynaklarını (`oidb.metu.edu.tr`, `kafeterya.metu.edu.tr`, `ring.metu.edu.tr`, `srm.metu.edu.tr`, `ihm.metu.edu.tr`) kullanır. İstediğin zaman `campus="ankara"` veya `campus="ncc"` diyerek diğer kampüsü de sorabilirsin.
+
+| Araç | Açıklama |
+| :--- | :--- |
+| `get_campus_profile` | Aktif kampüs tercihini (`ankara` veya `ncc`) gösterir |
+| `set_campus_profile` | Varsayılan kampüsü değiştirir (`ankara` / `ncc` / `kibris`) |
+
+### ODTÜ akademik takvim (Ankara + NCC & `.ics` dışa aktarma)
+
+Seçili kampüse göre Ankara (`oidb.metu.edu.tr`) veya Kuzey Kıbrıs (`ncc.metu.edu.tr/tr/akademik-takvim`) resmi sayfalarından güncel akademik yıl takvimini okur, giriş gerektirmez.
 
 | Araç | Açıklama |
 | :--- | :--- |
 | `list_academic_calendar_years` | Yayımlanmış akademik yıl takvimlerini listeler (`tr` veya `en`) |
 | `get_academic_calendar` | Dönem (`Güz`, `Bahar`, `Yaz`), anahtar kelime (`ekle-bırak`, `final`, `kayıt`) veya yaklaşan tarih filtresiyle takvimi getirir |
+| `export_academic_calendar_ics` | Filtrelenen akademik takvim tarihlerini Google/Apple Takvim'e aktarmak üzere `.ics` dosyası olarak kaydeder |
+
+### Kampüs yaşamı: Yemekhane, Ring, Mediko, Duyurular, Otopark & Linkler
+
+Her araç kampüs profiline göre Ankara ve Kıbrıs için ayrı resmi kaynaklardan canlı veri çeker ve yanıtına kaynak + son kontrol zamanı ekler:
+
+| Araç | Ankara Kampüsü | Kuzey Kıbrıs Kampüsü (NCC) |
+| :--- | :--- | :--- |
+| `get_cafeteria_menu` | `kafeterya.metu.edu.tr` günlük kahvaltı, öğle, akşam, vejetaryen menü ve aylık PDF | `ncc.metu.edu.tr` kampüs yemekhane, yurt kantinleri, kafeler ve Macro Market bilgileri |
+| `get_transport_info` | `ring.metu.edu.tr/ring.json` canlı GPS ring konumları + ring hat rehberi | `ncc.metu.edu.tr` Kalkanlı/Güzelyurt ring, Ercan KİBHAŞ ve feribot ulaşım rehberi |
+| `get_mediko_info` | `srm.metu.edu.tr` canlı doktor nöbet/burada listesi (branş ve `on_duty_only` filtresiyle) | `ncc.metu.edu.tr` Mediko muayene saatleri, poliklinik/doktor ve acil telefonları |
+| `get_campus_announcements` | `metu.edu.tr/tr/rss.xml` güncel ana site duyuruları | `ncc.metu.edu.tr` güncel kampüs duyuruları ve etkinlikleri |
+| `check_parking_rules` | `ihm.metu.edu.tr` taşıt pulu (kahverengi/sarı/mavi/yeşil/misafir) saat & gün bazlı park kontrolü | NCC açık kampüs otopark kuralları |
+| `get_official_links` | Giriş gerektirip gerektirmediği işaretli Ankara resmi bağlantıları | Giriş gerektirip gerektirmediği işaretli NCC resmi bağlantıları |
+
+### Ders kataloğu, önkoşullar ve ODTÜ GPA / CGPA hesaplayıcı
+
+| Araç | Açıklama |
+| :--- | :--- |
+| `lookup_course_catalog` | `catalog.metu.edu.tr` üzerinden hem Ankara (`CENG 213`, `MATH 219`) hem NCC (`CNG 223`, `EEE 281`) derslerinin kredi, AKTS, önkoşul ve içeriğini getirir |
+| `calculate_gpa` | ODTÜ 4.00 yönetmeliğine göre dönem GPA, tekrar ders (repeat) değiştirmeli CGPA, Honor/High Honor/Probation durumu, YÖK 100'lük karşılığı ve hedef CGPA için gereken ortalama hesabını yapar |
 
 ### ODTÜ mail (IMAP ve SMTP)
 
@@ -101,19 +131,20 @@ cd mcp-metu
 uv sync
 ```
 
-2. ODTÜ hesabını bağlamak için kurulum sihirbazını çalıştır:
+2. ODTÜ hesabını bağlamak ve kampüsünü seçmek için kurulum sihirbazını çalıştır:
 
 ```bash
-uv run mcp-metu setup
+uv run metu-mcp setup
 ```
 
-Ekranda sırayla üç soru çıkacak:
+Ekranda sırayla dört soru çıkacak:
 
 1. `ODTUClass URL [https://odtuclass2026f.metu.edu.tr]:` çıktığında hiçbir şey yazmadan direkt Enter'a bas. (Farklı bir dönem adresi kullanıyorsan onu yazabilirsin.)
 2. `ODTÜ kullanıcı adı (örn. e123456):` çıktığında `e` ile başlayan kullanıcı kodunu yazıp Enter'a bas (`@metu.edu.tr` eklesen de sorun olmaz, program kendisi temizler).
 3. `ODTÜ şifresi (görünmez):` çıktığında şifreni yazıp Enter'a bas. Yazarken ekranda yıldız (`*`) bile görünmez ve imleç oynamaz; bu normaldir, şifren yine de okunuyor.
+4. `Hangi ODTÜ kampüsünde okuyorsunuz?` çıktığında Ankara için `1`, Kuzey Kıbrıs Kampüsü (KKK / NCC) için `2` yazıp Enter'a bas. Aksi belirtilmedikçe tüm araçlar seçtiğin kampüse göre çalışır (sonradan `uv run metu-mcp campus ankara` veya `uv run metu-mcp campus ncc` ile değiştirebilirsin).
 
-`Bağlantı başarılı!` mesajını gördüğünde kurulum tamamlanmış olur. Bu tek kurulum hem ODTÜClass hem de ODTÜ Mail (`imap.metu.edu.tr` ve `smtp.metu.edu.tr`) için geçerlidir, mail için ayrı bir bilgi girmen gerekmez.
+`Bağlantı başarılı!` mesajını gördüğünde kurulum tamamlanmış olur. Bu tek kurulum hem ODTÜClass hem ODTÜ Mail hem de NCC CET için geçerlidir.
 
 3. Her şeyin çalıştığını istediğin zaman test edebilir, dilersen kayıtlı tüm bilgileri tek komutla silebilirsin:
 

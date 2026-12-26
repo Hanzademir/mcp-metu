@@ -8,24 +8,33 @@ from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 
-from mcp_metu.academic_calendar import AcademicCalendarClient
+from mcp_metu.academic_calendar import AcademicCalendarClient, export_events_to_ics
+from mcp_metu.academics import CourseCatalogClient, calculate_metu_gpa
 from mcp_metu.cafeteria import CafeteriaClient
+from mcp_metu.campus_life import CampusLifeClient
 from mcp_metu.cet_client import MetuCetClient, extract_course_codes
 from mcp_metu.config import get_settings
 from mcp_metu.file_reader import extract_text_from_file
 from mcp_metu.mail_client import MetuMailClient, MetuMailError, resolve_mail_footer
 from mcp_metu.moodle_client import ODTUClassClient, ODTUClassError
+from mcp_metu.profile import get_campus_profile as _load_campus_profile
+from mcp_metu.profile import resolve_campus, save_campus
 from mcp_metu.state import diff_snapshots, load_snapshot, save_snapshot
 from mcp_metu.study_template import STUDY_WORKBOOK_STYLE_GUIDE, build_study_workbook_prompt
 
 mcp = FastMCP(
-    "mcp-metu",
+    "metu-mcp",
     instructions=(
-        "MCP server for METU (ODTÜ) ODTUClass, Academic Calendar, METU Mail, Cafeteria, "
-        "and METU NCC CET. Use these tools to inspect courses, materials, assignments, grades, "
-        "announcements, exams, emails, and campus menus. Whenever the user asks to generate "
-        "course study guides, exam prep sheets, or problem workbooks, read the "
-        "`metu://templates/study-workbook-style` resource (or use the `course_study_workbook` "
+        "metu-mcp: MCP server for METU (ODTÜ) Ankara and Northern Cyprus Campus (NCC / Kıbrıs). "
+        "Covers ODTUClass, METU Mail, NCC CET exams/timetable, Academic Calendar (.ics), Cafeteria/Dining, "
+        "Live Ring/Transport, Mediko Health Center, Campus Announcements, Parking Rules, Course Catalog & "
+        "Prerequisites, and METU GPA/CGPA Calculator. "
+        "CAMPUS ROUTING RULE: Check `get_campus_profile()` on first campus-specific question. If `configured` "
+        "is False, ask the student whether they attend Ankara or Kıbrıs (NCC) and persist their answer via "
+        "`set_campus_profile()`. Unless the user explicitly asks about the other campus, always use their "
+        "saved campus. Include the official source link and check timestamp from `_meta` in answers. "
+        "Whenever the user asks to generate course study guides, exam prep sheets, or problem workbooks, "
+        "read the `metu://templates/study-workbook-style` resource (or use the `course_study_workbook` "
         "prompt) and follow its unslopped A4 workbook layout strictly."
     ),
 )
@@ -35,6 +44,36 @@ _calendar_client: AcademicCalendarClient | None = None
 _mail_client: MetuMailClient | None = None
 _cafeteria_client: CafeteriaClient | None = None
 _cet_client: MetuCetClient | None = None
+_campus_life_client: CampusLifeClient | None = None
+_catalog_client: CourseCatalogClient | None = None
+
+
+def get_campus_life_client() -> CampusLifeClient:
+    """Return a lazily initialized shared CampusLifeClient instance."""
+    global _campus_life_client
+    if _campus_life_client is None:
+        _campus_life_client = CampusLifeClient()
+    return _campus_life_client
+
+
+def set_campus_life_client(client: CampusLifeClient | None) -> None:
+    """Override the shared CampusLifeClient (used in tests)."""
+    global _campus_life_client
+    _campus_life_client = client
+
+
+def get_catalog_client() -> CourseCatalogClient:
+    """Return a lazily initialized shared CourseCatalogClient instance."""
+    global _catalog_client
+    if _catalog_client is None:
+        _catalog_client = CourseCatalogClient()
+    return _catalog_client
+
+
+def set_catalog_client(client: CourseCatalogClient | None) -> None:
+    """Override the shared CourseCatalogClient (used in tests)."""
+    global _catalog_client
+    _catalog_client = client
 
 
 def get_cet_client() -> MetuCetClient:
@@ -450,13 +489,17 @@ def set_activity_completion(
 
 
 @mcp.tool()
-def list_academic_calendar_years(lang: str = "tr") -> list[dict[str, str]]:
-    """List available METU academic calendar years published on oidb.metu.edu.tr.
+def list_academic_calendar_years(
+    lang: str = "tr",
+    campus: str | None = None,
+) -> list[dict[str, str]]:
+    """List available METU academic calendar years for the active campus (Ankara OIDB or NCC).
 
     Args:
         lang: 'tr' (default) or 'en'.
+        campus: Optional override ('ankara' or 'ncc'). Defaults to the student's saved campus.
     """
-    return get_calendar_client().list_available_years(lang=lang)
+    return get_calendar_client().list_available_years(lang=lang, campus=campus)
 
 
 @mcp.tool()
@@ -466,8 +509,12 @@ def get_academic_calendar(
     query: str | None = None,
     upcoming_only: bool = False,
     lang: str = "tr",
+    campus: str | None = None,
 ) -> dict[str, Any]:
     """Fetch official METU academic calendar dates (registration, add-drop, withdraw, finals, holidays).
+
+    Automatically uses the student's configured campus (Ankara oidb.metu.edu.tr or Kıbrıs ncc.metu.edu.tr)
+    unless `campus` is explicitly specified.
 
     Args:
         academic_year: Optional year like '2026-2027'. Defaults to the latest published year.
@@ -475,6 +522,7 @@ def get_academic_calendar(
         query: Optional keyword search in event descriptions (e.g. 'ekle-bırak', 'final', 'kayıt').
         upcoming_only: If True, only returns events ending today or later.
         lang: 'tr' (default) or 'en'.
+        campus: Optional override ('ankara' or 'ncc'). Defaults to the student's saved campus.
     """
     return get_calendar_client().get_calendar(
         academic_year=academic_year,
@@ -482,6 +530,7 @@ def get_academic_calendar(
         query=query,
         upcoming_only=upcoming_only,
         lang=lang,
+        campus=campus,
     )
 
 
@@ -573,14 +622,182 @@ def mail_send_email(
 
 
 @mcp.tool()
-def get_cafeteria_menu(date: str | None = None, lang: str = "tr") -> dict[str, Any]:
-    """Fetch the METU cafeteria daily menu (breakfast, lunch, dinner, vegetarian options) from kafeterya.metu.edu.tr.
+def get_cafeteria_menu(
+    date: str | None = None,
+    lang: str = "tr",
+    campus: str | None = None,
+) -> dict[str, Any]:
+    """Fetch METU dining/cafeteria info for the student's campus (Ankara daily menu or NCC campus dining & canteens).
 
     Args:
         date: Optional date in YYYY-MM-DD, DD/MM/YYYY, 'today'/'bugün', or 'tomorrow'/'yarın'. Defaults to today.
         lang: 'tr' (default) or 'en'.
+        campus: Optional override ('ankara' or 'ncc'). Defaults to the student's saved campus.
     """
-    return get_cafeteria_client().get_menu(target_date=date, lang=lang)
+    return get_cafeteria_client().get_menu(target_date=date, lang=lang, campus=campus)
+
+
+@mcp.tool()
+def get_campus_profile() -> dict[str, Any]:
+    """Return the student's configured default METU campus ('ankara' or 'ncc' / Kıbrıs)."""
+    return _load_campus_profile()
+
+
+@mcp.tool()
+def set_campus_profile(campus: str) -> dict[str, Any]:
+    """Save the student's default METU campus ('ankara' or 'ncc' / 'kibris') for all campus-aware tools."""
+    return save_campus(campus)
+
+
+@mcp.tool()
+def export_academic_calendar_ics(
+    academic_year: str | None = None,
+    term: str | None = None,
+    upcoming_only: bool = True,
+    lang: str = "tr",
+    campus: str | None = None,
+    output_path: str | None = None,
+) -> dict[str, Any]:
+    """Export METU Ankara or NCC academic calendar events as an iCalendar (.ics) file or text.
+
+    Args:
+        academic_year: Optional year like '2026-2027'.
+        term: Optional semester filter (e.g. 'Bahar', 'Güz', 'Spring').
+        upcoming_only: If True (default), exports only upcoming events.
+        lang: 'tr' or 'en'.
+        campus: Optional override ('ankara' or 'ncc'). Defaults to saved campus.
+        output_path: Optional local file path to save the .ics file. If omitted, saves to data_dir.
+    """
+    cal = get_calendar_client().get_calendar(
+        academic_year=academic_year,
+        term=term,
+        upcoming_only=upcoming_only,
+        lang=lang,
+        campus=campus,
+    )
+    resolved_campus = resolve_campus(campus)
+    cal_name = f"ODTÜ {'KKK' if resolved_campus == 'ncc' else 'Ankara'} Akademik Takvim {cal['academic_year']}"
+    ics_text = export_events_to_ics(cal["events"], calendar_name=cal_name)
+
+    target = (
+        Path(output_path).expanduser()
+        if output_path
+        else (get_settings().downloads_dir / f"metu_{resolved_campus}_{cal['academic_year']}.ics")
+    )
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(ics_text, encoding="utf-8")
+    return {
+        "campus": resolved_campus,
+        "academic_year": cal["academic_year"],
+        "event_count": cal["count"],
+        "saved_path": str(target),
+        "_meta": cal.get("_meta"),
+    }
+
+
+@mcp.tool()
+def get_transport_info(campus: str | None = None) -> dict[str, Any]:
+    """Get live campus transport info: live GPS ring buses (Ankara) or campus/island shuttles & KİBHAŞ (NCC)."""
+    return get_campus_life_client().get_transport(campus=campus)
+
+
+@mcp.tool()
+def get_mediko_info(
+    campus: str | None = None,
+    specialty: str | None = None,
+    on_duty_only: bool = False,
+) -> dict[str, Any]:
+    """Get Mediko (Health Center) info: live doctors on duty by specialty (Ankara) or NCC Mediko hours & emergency phones."""
+    return get_campus_life_client().get_mediko(
+        campus=campus,
+        specialty=specialty,
+        on_duty_only=on_duty_only,
+    )
+
+
+@mcp.tool()
+def get_campus_announcements(
+    campus: str | None = None,
+    query: str | None = None,
+    limit: int = 12,
+) -> dict[str, Any]:
+    """Fetch recent official campus announcements for Ankara (metu.edu.tr RSS) or NCC (ncc.metu.edu.tr)."""
+    return get_campus_life_client().get_announcements(
+        campus=campus,
+        query=query,
+        limit=limit,
+    )
+
+
+@mcp.tool()
+def check_parking_rules(
+    campus: str | None = None,
+    sticker_type: str = "kahverengi",
+    hour: int | None = None,
+    is_weekend: bool | None = None,
+) -> dict[str, Any]:
+    """Check METU parking rules (Ankara vehicle sticker eligibility by time/day, or NCC open campus parking).
+
+    Args:
+        campus: Optional override ('ankara' or 'ncc'). Defaults to saved campus.
+        sticker_type: Ankara sticker color: 'kahverengi', 'sari', 'mavi', 'yesil', or 'misafir'.
+        hour: Optional 24h clock hour (0..23). Defaults to current TRT hour.
+        is_weekend: Optional boolean override for weekend check.
+    """
+    return get_campus_life_client().check_parking(
+        campus=campus,
+        sticker_type=sticker_type,
+        hour=hour,
+        is_weekend=is_weekend,
+    )
+
+
+@mcp.tool()
+def get_official_links(
+    campus: str | None = None,
+    category: str | None = None,
+) -> dict[str, Any]:
+    """Return curated official METU Ankara or NCC links (academic, dining, transport, health, it, library, campus)."""
+    return get_campus_life_client().get_official_links(campus=campus, category=category)
+
+
+@mcp.tool()
+def calculate_gpa(
+    courses: list[dict[str, Any]],
+    previous_cgpa: float | None = None,
+    previous_credits: float = 0.0,
+    target_cgpa: float | None = None,
+    planned_next_credits: float | None = None,
+) -> dict[str, Any]:
+    """Calculate METU regulation-compliant semester GPA, cumulative CGPA (with repeat replacement), YÖK 100-scale, and target CGPA plan.
+
+    Args:
+        courses: List of dicts like `[{"code": "CNG 223", "credits": 3, "grade": "BA"}, ...]`.
+                 Optional `previous_grade` replaces an earlier grade when repeating a course.
+        previous_cgpa: Optional cumulative GPA prior to this semester (0.00..4.00).
+        previous_credits: Total GPA credits completed prior to this semester.
+        target_cgpa: Optional target CGPA to calculate required next-semester GPA.
+        planned_next_credits: Planned credit load for the next semester (used with `target_cgpa`).
+    """
+    return calculate_metu_gpa(
+        courses,
+        previous_cgpa=previous_cgpa,
+        previous_credits=previous_credits,
+        target_cgpa=target_cgpa,
+        planned_next_credits=planned_next_credits,
+    )
+
+
+@mcp.tool()
+def lookup_course_catalog(
+    course_code: str,
+    campus: str | None = None,
+) -> dict[str, Any]:
+    """Look up official METU course details (credits, ECTS, prerequisites, syllabus content) on catalog.metu.edu.tr.
+
+    Works for both Ankara (e.g. 'CENG 213', 'MATH 219') and NCC ('CNG 223', 'EEE 281', 'MAT 219') courses.
+    """
+    return get_catalog_client().lookup_course(course_code, campus=campus)
 
 
 @mcp.tool()
