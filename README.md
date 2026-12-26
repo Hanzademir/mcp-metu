@@ -69,9 +69,11 @@ Mail göndermeyi kapatmak için `MCP_METU_MAIL_WRITES=0` ayarlayabilirsin.
 | :--- | :--- |
 | `get_cafeteria_menu` | Bugünün, yarının veya verilen bir tarihin (`YYYY-MM-DD`, `DD/MM/YYYY`) yemekhane menüsünü ve aylık menü PDF bağlantısını getirir |
 
-## Kurulum
+## Kurulum (adım adım)
 
-Python 3.11+ ve [`uv`](https://docs.astral.sh/uv/) gerekir.
+Önce bilgisayarında Python 3.11+ ve [`uv`](https://docs.astral.sh/uv/) kurulu olmalı. Windows kullanıyorsan PowerShell'de `winget install astral-sh.uv` komutuyla `uv` kurabilirsin.
+
+1. Terminali (Windows'ta PowerShell, macOS/Linux'ta Terminal) aç ve projeyi indir:
 
 ```bash
 git clone https://github.com/Hanzademir/mcp-metu.git
@@ -79,22 +81,44 @@ cd mcp-metu
 uv sync
 ```
 
-### Giriş bilgilerini kaydetme
+2. ODTÜ hesabını bağlamak için kurulum sihirbazını çalıştır:
 
 ```bash
 uv run mcp-metu setup
 ```
 
-Komut senden ODTÜClass adresini (varsayılan `https://odtuclass2026f.metu.edu.tr`), ODTÜ kullanıcı adını (örneğin `e123456`) ve şifreni ister. Girişi canlı olarak doğrular ve token'ı sistem kasasına kaydeder.
+Ekranda sırayla üç soru çıkacak:
 
-Bağlantıyı kontrol etmek veya kayıtlı bilgileri silmek için:
+1. `ODTUClass URL [https://odtuclass2026f.metu.edu.tr]:` çıktığında hiçbir şey yazmadan direkt Enter'a bas. (Farklı bir dönem adresi kullanıyorsan onu yazabilirsin.)
+2. `ODTÜ kullanıcı adı (örn. e123456):` çıktığında `e` ile başlayan kullanıcı kodunu yazıp Enter'a bas (`@metu.edu.tr` eklesen de sorun olmaz, program kendisi temizler).
+3. `ODTÜ şifresi (görünmez):` çıktığında şifreni yazıp Enter'a bas. Yazarken ekranda yıldız (`*`) bile görünmez ve imleç oynamaz; bu normaldir, şifren yine de okunuyor.
+
+`Bağlantı başarılı!` mesajını gördüğünde kurulum tamamlanmış olur. Bu tek kurulum hem ODTÜClass hem de ODTÜ Mail (`imap.metu.edu.tr` ve `smtp.metu.edu.tr`) için geçerlidir, mail için ayrı bir bilgi girmen gerekmez.
+
+3. Her şeyin çalıştığını istediğin zaman test edebilir, dilersen kayıtlı tüm bilgileri tek komutla silebilirsin:
 
 ```bash
 uv run mcp-metu doctor
 uv run mcp-metu logout
 ```
 
-Dönem değiştiğinde `METU_ODTUCLASS_URL` ortam değişkenini (örneğin `https://odtuclass2027s.metu.edu.tr`) güncelleyebilir ya da `mcp-metu setup` komutunu yeniden çalıştırabilirsin.
+Dönem değiştiğinde `METU_ODTUCLASS_URL` ortam değişkenini (örneğin `https://odtuclass2027s.metu.edu.tr`) güncelleyebilir ya da `uv run mcp-metu setup` komutunu yeniden çalıştırabilirsin.
+
+## Güvenlik ve gizlilik
+
+ODTÜ şifresini bir programa girerken tereddüt etmek çok normal. `mcp-metu` şu sınırlarla çalışır:
+
+Arada bize veya üçüncü bir tarafa ait sunucu yoktur. Program yalnızca senin bilgisayarında çalışır.
+
+Kullanıcı adın, şifren ve Moodle token'ın düz metin bir dosyaya yazılmaz; işletim sisteminin kendi şifre kasasında (Windows Credential Manager, macOS Keychain veya Linux Secret Service) saklanır.
+
+Kod seviyesinde alan adı kilidi vardır (`http_security.py` ve `mail_client.py`). Şifren ve token'ın sadece `*.metu.edu.tr` adreslerine ve yalnızca HTTPS/SSL üzerinden gider; başka bir adrese istek atılmaya çalışılırsa işlem hata verip durur.
+
+Kullandığın yapay zeka (Claude, Cursor veya Antigravity) şifreni ya da token'ını görmez. Asistan sadece araçları çağırır; giriş ve API isteklerini yerel sunucu kendi içinde yapar.
+
+Hesabında değişiklik yapan hiçbir araç (ödev yükleme, forum cevabı, mail gönderme) kendiliğinden çalışmaz. İlk çağrıda sadece ne yapacağını gösteren bir önizleme döner; sen onay vermeden işlem yapılmaz. Yazma yetkilerini tamamen kapatmak istersen `MCP_METU_ODTUCLASS_WRITES=0` ve `MCP_METU_MAIL_WRITES=0` ayarlayabilirsin.
+
+Tüm kod açık kaynaklıdır ve bu depoda durur. İstediğin an `uv run mcp-metu logout` çalıştırıp kayıtlı tüm bilgileri kasadan silebilirsin.
 
 ## İstemci ayarları
 
