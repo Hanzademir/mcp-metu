@@ -8,6 +8,7 @@ from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 
+from mcp_metu.academic_calendar import AcademicCalendarClient
 from mcp_metu.config import get_settings
 from mcp_metu.file_reader import extract_text_from_file
 from mcp_metu.moodle_client import ODTUClassClient, ODTUClassError
@@ -23,6 +24,21 @@ mcp = FastMCP(
 )
 
 _client: ODTUClassClient | None = None
+_calendar_client: AcademicCalendarClient | None = None
+
+
+def get_calendar_client() -> AcademicCalendarClient:
+    """Return a lazily initialized shared AcademicCalendarClient instance."""
+    global _calendar_client
+    if _calendar_client is None:
+        _calendar_client = AcademicCalendarClient()
+    return _calendar_client
+
+
+def set_calendar_client(client: AcademicCalendarClient | None) -> None:
+    """Override the shared academic calendar client (used in tests)."""
+    global _calendar_client
+    _calendar_client = client
 
 
 def get_client() -> ODTUClassClient:
@@ -379,6 +395,42 @@ def set_activity_completion(
         }
     result = get_client().set_activity_completion(cmid, completed=completed)
     return {"dry_run": False, "executed": True, **result}
+
+
+@mcp.tool()
+def list_academic_calendar_years(lang: str = "tr") -> list[dict[str, str]]:
+    """List available METU academic calendar years published on oidb.metu.edu.tr.
+
+    Args:
+        lang: 'tr' (default) or 'en'.
+    """
+    return get_calendar_client().list_available_years(lang=lang)
+
+
+@mcp.tool()
+def get_academic_calendar(
+    academic_year: str | None = None,
+    term: str | None = None,
+    query: str | None = None,
+    upcoming_only: bool = False,
+    lang: str = "tr",
+) -> dict[str, Any]:
+    """Fetch official METU academic calendar dates (registration, add-drop, withdraw, finals, holidays).
+
+    Args:
+        academic_year: Optional year like '2026-2027'. Defaults to the latest published year.
+        term: Optional semester filter (e.g. 'Güz', 'Bahar', 'Fall', 'Spring', 'Yaz').
+        query: Optional keyword search in event descriptions (e.g. 'ekle-bırak', 'final', 'kayıt').
+        upcoming_only: If True, only returns events ending today or later.
+        lang: 'tr' (default) or 'en'.
+    """
+    return get_calendar_client().get_calendar(
+        academic_year=academic_year,
+        term=term,
+        query=query,
+        upcoming_only=upcoming_only,
+        lang=lang,
+    )
 
 
 def run_server() -> None:
