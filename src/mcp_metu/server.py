@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from pathlib import Path
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
@@ -258,6 +259,126 @@ def get_digest() -> dict[str, Any]:
     diff = diff_snapshots(previous, current)
     save_snapshot(settings.state_file, current)
     return diff
+
+
+def _require_odtuclass_writes() -> None:
+    if not get_settings().odtuclass_writes_enabled:
+        raise ODTUClassError("ODTUClass write tools are disabled (MCP_METU_ODTUCLASS_WRITES=0).")
+
+
+@mcp.tool()
+def submit_assignment(
+    assign_id: int,
+    file_path: str | None = None,
+    online_text: str | None = None,
+    submit_for_grading: bool = False,
+    confirm: bool = False,
+) -> dict[str, Any]:
+    """Upload a file and/or online text to an ODTUClass assignment.
+
+    Safety: defaults to dry-run (`confirm=False`) and draft mode (`submit_for_grading=False`).
+    Always show the preview to the user and ask for confirmation before calling with `confirm=True`.
+
+    Args:
+        assign_id: Numeric assignment ID from `list_assignments`.
+        file_path: Optional local file path to upload.
+        online_text: Optional online text submission content.
+        submit_for_grading: If True, finalizes submission for grading. Keep False to save as draft.
+        confirm: Must be True to execute the upload/submission.
+    """
+    _require_odtuclass_writes()
+    resolved_path = Path(file_path).expanduser() if file_path else None
+    if resolved_path is None and not online_text:
+        raise ODTUClassError("Provide at least file_path or online_text.")
+    if resolved_path is not None and not resolved_path.is_file():
+        raise ODTUClassError(f"File not found: {resolved_path}")
+
+    preview = {
+        "assign_id": assign_id,
+        "file_path": str(resolved_path) if resolved_path else None,
+        "file_size_bytes": resolved_path.stat().st_size if resolved_path else None,
+        "online_text_preview": (online_text[:200] + "...")
+        if online_text and len(online_text) > 200
+        else online_text,
+        "submit_for_grading": submit_for_grading,
+    }
+    if not confirm:
+        return {
+            "dry_run": True,
+            "action": "submit_assignment",
+            "preview": preview,
+            "instruction": "Show this preview to the user and ask for confirmation before calling again with confirm=True.",
+        }
+
+    result = get_client().save_assignment_submission(
+        assign_id,
+        file_path=resolved_path,
+        online_text=online_text,
+        submit_for_grading=submit_for_grading,
+    )
+    return {"dry_run": False, "executed": True, **result}
+
+
+@mcp.tool()
+def reply_to_forum_post(
+    post_id: int,
+    subject: str,
+    message: str,
+    confirm: bool = False,
+) -> dict[str, Any]:
+    """Reply to an ODTUClass forum post (dry-run unless confirm=True)."""
+    _require_odtuclass_writes()
+    preview = {"post_id": post_id, "subject": subject, "message": message}
+    if not confirm:
+        return {
+            "dry_run": True,
+            "action": "reply_to_forum_post",
+            "preview": preview,
+            "instruction": "Show this preview to the user and ask for confirmation before calling again with confirm=True.",
+        }
+    result = get_client().reply_to_forum_post(post_id, subject, message)
+    return {"dry_run": False, "executed": True, **result}
+
+
+@mcp.tool()
+def create_forum_discussion(
+    forum_id: int,
+    subject: str,
+    message: str,
+    confirm: bool = False,
+) -> dict[str, Any]:
+    """Create a new discussion thread in an ODTUClass forum (dry-run unless confirm=True)."""
+    _require_odtuclass_writes()
+    preview = {"forum_id": forum_id, "subject": subject, "message": message}
+    if not confirm:
+        return {
+            "dry_run": True,
+            "action": "create_forum_discussion",
+            "preview": preview,
+            "instruction": "Show this preview to the user and ask for confirmation before calling again with confirm=True.",
+        }
+    result = get_client().create_forum_discussion(forum_id, subject, message)
+    return {"dry_run": False, "executed": True, **result}
+
+
+@mcp.tool()
+def set_activity_completion(
+    cmid: int,
+    completed: bool = True,
+    confirm: bool = False,
+) -> dict[str, Any]:
+    """Mark an ODTUClass course activity (cmid) as completed or incomplete (dry-run unless confirm=True)."""
+    _require_odtuclass_writes()
+    preview = {"cmid": cmid, "completed": completed}
+    if not confirm:
+        return {
+            "dry_run": True,
+            "action": "set_activity_completion",
+            "preview": preview,
+            "instruction": "Show this preview to the user and ask for confirmation before calling again with confirm=True.",
+        }
+    result = get_client().set_activity_completion(cmid, completed=completed)
+    return {"dry_run": False, "executed": True, **result}
 
 
 def run_server() -> None:

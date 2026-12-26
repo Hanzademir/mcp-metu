@@ -13,6 +13,13 @@ MAX_DOWNLOAD_BYTES = 40 * 1024 * 1024  # 40 MB
 MAX_EXTRACTED_CHARS = 30_000
 
 
+def _env_flag(name: str, default: bool = True) -> bool:
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() not in {"0", "false", "no", "off"}
+
+
 @dataclass(frozen=True)
 class Settings:
     odtuclass_url: str
@@ -21,6 +28,8 @@ class Settings:
     state_file: Path
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS
     max_download_bytes: int = MAX_DOWNLOAD_BYTES
+    odtuclass_writes_enabled: bool = True
+    mail_writes_enabled: bool = True
 
 
 def get_settings(base_url_override: str | None = None) -> Settings:
@@ -49,4 +58,6 @@ def get_settings(base_url_override: str | None = None) -> Settings:
         downloads_dir=downloads_dir,
         state_file=state_file,
         timeout_seconds=timeout,
+        odtuclass_writes_enabled=_env_flag("MCP_METU_ODTUCLASS_WRITES", True),
+        mail_writes_enabled=_env_flag("MCP_METU_MAIL_WRITES", True),
     )

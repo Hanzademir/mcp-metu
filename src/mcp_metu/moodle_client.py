@@ -594,3 +594,126 @@ class ODTUClassClient:
             )
 
         return dest
+
+    def upload_draft_file(self, local_path: Path, *, item_id: int = 0) -> dict[str, Any]:
+        """Upload a local file to the user's Moodle draft file area via /webservice/upload.php."""
+        if not local_path.exists() or not local_path.is_file():
+            raise ODTUClassError(f"Local file not found: {local_path}")
+        if local_path.stat().st_size > self._settings.max_download_bytes:
+            raise ODTUClassError(
+                f"File exceeds maximum upload size ({self._settings.max_download_bytes} bytes)."
+            )
+
+        token = self.ensure_token()
+        upload_url = validate_metu_url(f"{self.base_url}/webservice/upload.php")
+        with local_path.open("rb") as fh:
+            resp = self._http.post(
+                upload_url,
+                data={
+                    "token": token,
+                    "filearea": "draft",
+                    "itemid": str(item_id),
+                },
+                files={"file_1": (local_path.name, fh, "application/octet-stream")},
+            )
+        resp.raise_for_status()
+        payload = resp.json()
+        if isinstance(payload, dict) and payload.get("error"):
+            raise ODTUClassError(f"File upload failed: {payload.get('error')}")
+        if not isinstance(payload, list) or not payload:
+            raise ODTUClassError(f"Unexpected upload response from ODTUClass: {payload!r}")
+        return dict(payload[0])
+
+    def save_assignment_submission(
+        self,
+        assign_id: int,
+        *,
+        file_path: Path | None = None,
+        online_text: str | None = None,
+        submit_for_grading: bool = False,
+    ) -> dict[str, Any]:
+        """Upload a file and/or online text to an assignment (draft by default)."""
+        if file_path is None and not online_text:
+            raise ODTUClassError("Provide at least file_path or online_text.")
+
+        plugindata: dict[str, Any] = {}
+        uploaded: dict[str, Any] | None = None
+
+        if file_path is not None:
+            uploaded = self.upload_draft_file(file_path)
+            plugindata["files_filemanager"] = int(uploaded["itemid"])
+
+        if online_text is not None:
+            plugindata["onlinetext_editor"] = {
+                "text": online_text,
+                "format": 1,
+                "itemid": 0,
+            }
+
+        warnings = self.call(
+            "mod_assign_save_submission",
+            assignmentid=assign_id,
+            plugindata=plugindata,
+        )
+
+        finalized = False
+        if submit_for_grading:
+            self.call(
+                "mod_assign_submit_for_grading",
+                assignmentid=assign_id,
+                acceptsubmissionstatement=1,
+            )
+            finalized = True
+
+        return {
+            "assign_id": assign_id,
+            "uploaded_file": uploaded.get("filename") if uploaded else None,
+            "draft_itemid": uploaded.get("itemid") if uploaded else None,
+            "submitted_for_grading": finalized,
+            "warnings": warnings,
+        }
+
+    def reply_to_forum_post(self, post_id: int, subject: str, message: str) -> dict[str, Any]:
+        """Reply to an existing forum post."""
+        data = self.call(
+            "mod_forum_add_discussion_post",
+            postid=post_id,
+            subject=subject,
+            message=message,
+        )
+        return {
+            "post_id": data.get("postid"),
+            "warnings": data.get("warnings", []),
+        }
+
+    def create_forum_discussion(
+        self,
+        forum_id: int,
+        subject: str,
+        message: str,
+    ) -> dict[str, Any]:
+        """Create a new discussion thread in a forum."""
+        data = self.call(
+            "mod_forum_add_discussion",
+            forumid=forum_id,
+            subject=subject,
+            message=message,
+        )
+        return {
+            "discussion_id": data.get("discussionid"),
+            "warnings": data.get("warnings", []),
+        }
+
+    def set_activity_completion(self, cmid: int, *, completed: bool = True) -> dict[str, Any]:
+        """Toggle manual completion state for a course module (cmid)."""
+        data = self.call(
+            "core_completion_update_activity_completion_status_manually",
+            cmid=cmid,
+            completed=completed,
+        )
+        return {
+            "cmid": cmid,
+            "completed": completed,
+            "status": data.get("status", True),
+            "warnings": data.get("warnings", []),
+        }
