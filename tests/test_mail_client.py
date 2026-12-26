@@ -65,17 +65,21 @@ def test_mail_send_dry_run_and_kill_switch(monkeypatch):
         server.set_mail_client(None)
 
 
-def test_mail_footer_localization_and_html():
+def test_mail_footer_localization_and_html(tmp_path):
     assert resolve_mail_footer("Deneme", "Merhaba hocam") == FOOTER_TR
     assert resolve_mail_footer("Office hours", "Hello professor") == FOOTER_EN
     assert resolve_mail_footer("Test", "Hi", lang="tr") == FOOTER_TR
     assert resolve_mail_footer("Deneme", "Merhaba", lang="en") == FOOTER_EN
+
+    pdf = tmp_path / "schedule.pdf"
+    pdf.write_bytes(b"%PDF-1.4 test")
 
     msg, footer = build_outgoing_email(
         sender="e123456@metu.edu.tr",
         to=["e123456@metu.edu.tr"],
         subject="deneme",
         body="Merhaba",
+        attachments=[pdf],
     )
     assert footer == FOOTER_TR
     html_part = msg.get_body(preferencelist=("html",))
@@ -83,3 +87,5 @@ def test_mail_footer_localization_and_html():
     html_content = html_part.get_content()
     assert "font-size:11px" in html_content
     assert FOOTER_TR in html_content
+    att_names = [a.get_filename() for a in msg.iter_attachments()]
+    assert att_names == ["schedule.pdf"]

@@ -527,17 +527,17 @@ def mail_send_email(
     subject: str,
     body: str,
     cc: list[str] | None = None,
+    attachments: list[str] | None = None,
     lang: str | None = None,
     confirm: bool = False,
 ) -> dict[str, Any]:
     """Send an email from the student's METU account (dry-run unless confirm=True).
 
     Automatically appends a tiny footer ('metu-mcp ile gönderildi' for Turkish or
-    'sent with metu-mcp' for English). Pass `lang='tr'` or `lang='en'` matching the
-    user's prompt language, or omit to auto-detect from the email text.
+    'sent with metu-mcp' for English). Supports optional local file `attachments`.
 
-    Safety: always show recipients, subject, and body to the user and ask for explicit
-    confirmation before calling again with `confirm=True`.
+    Safety: always show recipients, subject, body, and attachments to the user and ask
+    for explicit confirmation before calling again with `confirm=True`.
     """
     _require_mail_writes()
     footer = resolve_mail_footer(subject, body, lang=lang)
@@ -547,6 +547,7 @@ def mail_send_email(
         "cc": cc or [],
         "subject": subject,
         "body": body,
+        "attachments": attachments or [],
         "footer": footer,
     }
     if not confirm:
@@ -556,7 +557,14 @@ def mail_send_email(
             "preview": preview,
             "instruction": "Show this email preview to the user and ask for explicit confirmation before calling again with confirm=True.",
         }
-    result = get_mail_client().send_email(to=to, subject=subject, body=body, cc=cc, lang=lang)
+    result = get_mail_client().send_email(
+        to=to,
+        subject=subject,
+        body=body,
+        cc=cc,
+        attachments=attachments,
+        lang=lang,
+    )
     return {"dry_run": False, "executed": True, **result}
 
 

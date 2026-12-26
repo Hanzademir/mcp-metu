@@ -5,12 +5,14 @@ from __future__ import annotations
 import email
 import html as html_lib
 import imaplib
+import mimetypes
 import os
 import re
 import smtplib
 import ssl
 from email.header import decode_header
 from email.message import EmailMessage, Message
+from pathlib import Path
 from typing import Any
 
 from bs4 import BeautifulSoup
@@ -56,9 +58,10 @@ def build_outgoing_email(
     subject: str,
     body: str,
     cc: list[str] | None = None,
+    attachments: list[str | Path] | None = None,
     lang: str | None = None,
 ) -> tuple[EmailMessage, str]:
-    """Build a multipart/alternative EmailMessage with a tiny localized metu-mcp footer."""
+    """Build a multipart/alternative EmailMessage with a tiny localized metu-mcp footer and optional attachments."""
     footer = resolve_mail_footer(subject, body, lang=lang)
     body_clean = body.rstrip()
 
@@ -80,6 +83,20 @@ def build_outgoing_email(
         "</body></html>"
     )
     msg.add_alternative(html_full, subtype="html")
+
+    for raw_path in attachments or []:
+        path = Path(raw_path).expanduser()
+        if not path.is_file():
+            raise MetuMailError(f"Attachment file not found: {path}")
+        ctype, _ = mimetypes.guess_type(str(path))
+        maintype, subtype = ctype.split("/", 1) if ctype else ("application", "octet-stream")
+        msg.add_attachment(
+            path.read_bytes(),
+            maintype=maintype,
+            subtype=subtype,
+            filename=path.name,
+        )
+
     return msg, footer
 
 
@@ -345,6 +362,7 @@ class MetuMailClient:
         subject: str,
         body: str,
         cc: list[str] | None = None,
+        attachments: list[str | Path] | None = None,
         lang: str | None = None,
     ) -> dict[str, Any]:
         """Send an email via METU SMTP (465/SSL) with a tiny localized metu-mcp footer."""
@@ -360,6 +378,7 @@ class MetuMailClient:
             subject=subject,
             body=body,
             cc=cc_list,
+            attachments=attachments,
             lang=lang,
         )
 
@@ -379,5 +398,6 @@ class MetuMailClient:
             "to": recipients,
             "cc": cc_list,
             "subject": subject,
+            "attachments": [Path(p).name for p in (attachments or [])],
             "footer": footer,
         }
