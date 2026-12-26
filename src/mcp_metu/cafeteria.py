@@ -71,6 +71,21 @@ def _extract_items_from_view(container: Tag | None) -> list[str]:
         text = _clean(field.get_text(" ", strip=True))
         if text and text not in items:
             items.append(text)
+
+    if items:
+        return items
+
+    # Lunch uses Drupal node cards (<article><header><h2>...</h2></header>) plus optional vegetarian line.
+    for heading in view_content.select("article h2"):
+        text = _clean(heading.get_text(" ", strip=True))
+        if text and text not in items:
+            items.append(text)
+
+    for line in view_content.get_text("\n", strip=True).splitlines():
+        cleaned = _clean(line)
+        if cleaned.lower().startswith(("vejetaryen:", "vegetarian:")) and cleaned not in items:
+            items.append(cleaned)
+
     return items
 
 
