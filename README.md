@@ -1,6 +1,8 @@
 # mcp-metu
 
-ODTÜ öğrencileri için yerel çalışan bir Model Context Protocol (MCP) sunucusu. ODTÜClass derslerini, ödevlerini, notlarını, duyurularını, ODTÜ akademik takvimini ve ODTÜ e-postalarını Cursor, Claude (Desktop veya Code) ve Antigravity üzerinden doğrudan sorgulayabilir, onay vererek işlem yaptırabilirsin.
+ODTÜ öğrencileri için yerel çalışan, resmi olmayan bir Model Context Protocol (MCP) sunucusu. ODTÜClass derslerini, ödevlerini, notlarını, duyurularını, ODTÜ akademik takvimini, yemekhane menüsünü ve ODTÜ e-postalarını Cursor, Claude (Desktop veya Code) ve Antigravity üzerinden doğrudan sorgulayabilir, onay vererek işlem yaptırabilirsin.
+
+> Bu proje Orta Doğu Teknik Üniversitesi (ODTÜ / METU) veya ODTÜ Bilgi İşlem Daire Başkanlığı (BİDB) ile ilişkili değildir. Bağımsız, açık kaynaklı bir öğrenci projesidir.
 
 ![mcp-metu tanıtımı](docs/demo.gif)
 
@@ -123,6 +125,12 @@ Kullandığın yapay zeka (Claude, Cursor veya Antigravity) şifreni ya da token
 Hesabında değişiklik yapan hiçbir araç (ödev yükleme, forum cevabı, mail gönderme) kendiliğinden çalışmaz. İlk çağrıda sadece ne yapacağını gösteren bir önizleme döner; sen onay vermeden işlem yapılmaz. Yazma yetkilerini tamamen kapatmak istersen `MCP_METU_ODTUCLASS_WRITES=0` ve `MCP_METU_MAIL_WRITES=0` ayarlayabilirsin.
 
 Tüm kod açık kaynaklıdır ve bu depoda durur. İstediğin an `uv run mcp-metu logout` çalıştırıp kayıtlı tüm bilgileri kasadan silebilirsin.
+
+## Yasal uyarı ve sorumluluk reddi
+
+Bu yazılım ODTÜ veya ODTÜ BİDB tarafından geliştirilmemiş, onaylanmamış veya desteklenmemiştir. "ODTÜ" ve "METU" adları Orta Doğu Teknik Üniversitesi'nin tescilli markalarıdır ve burada yalnızca uyumluluk belirtmek amacıyla kullanılır.
+
+Yazılım merkezi bir sunucu kullanmaz, kişisel veri toplamaz veya saklamaz. Ancak araçların okuduğu ders ve e-posta içerikleri, kullandığın yapay zeka sağlayıcısına (Anthropic, OpenAI, Google vb.) kendi sohbetin üzerinden iletilir. ODTÜ BİDB Bilişim Kaynakları Kullanım Politikası'na uymak, telifli ders materyallerini yeniden paylaşmamak ve yazılımı kullanmak tamamen kullanıcının kendi sorumluluğundadır. Proje [MIT Lisansı](LICENSE) ile "olduğu gibi" (AS IS) sunulur.
 
 ## İstemci ayarları
 
