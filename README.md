@@ -2,6 +2,10 @@
 
 ODTÜ öğrencileri için yerel çalışan bir Model Context Protocol (MCP) sunucusu. ODTÜClass derslerini, ödevlerini, notlarını, duyurularını, ODTÜ akademik takvimini ve ODTÜ e-postalarını Cursor, Claude (Desktop veya Code) ve Antigravity üzerinden doğrudan sorgulayabilir, onay vererek işlem yaptırabilirsin.
 
+![mcp-metu tanıtımı](docs/demo.gif)
+
+[Tam çözünürlüklü tanıtım videosu (MP4)](docs/demo.mp4)
+
 Program yalnızca kendi bilgisayarında çalışır. Kullanıcı adın, şifren ve Moodle token'ın işletim sisteminin kasa sisteminde (Windows Credential Manager, macOS Keychain veya Secret Service) tutulur ve sadece `*.metu.edu.tr` adreslerine gider.
 
 ## Neler yapabilir?
