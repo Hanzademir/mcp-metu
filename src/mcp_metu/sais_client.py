@@ -11,8 +11,9 @@ from __future__ import annotations
 
 import logging
 import re
+from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import httpx
 from bs4 import BeautifulSoup
@@ -23,19 +24,35 @@ from mcp_metu.http_security import SecurityError, validate_metu_url
 from mcp_metu.profile import Campus, freshness_meta, resolve_campus
 
 OIBS2_BASE_URL = "https://oibs2.metu.edu.tr"
+STUDENT_PORTAL_BASE_URL = "https://student.metu.edu.tr"
 
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 # STRICT READ-ONLY ALLOWLIST — only these SAIS paths may ever be requested
-ALLOWED_SAIS_PATHS: frozenset[str] = frozenset(
-    {
-        "/View_Program_Course_Details_64/",
-        "/View_Program_Course_Details_64/main.php",
-        "/View_Student_Course_Categories_178/",
-        "/View_Student_Course_Categories_178/main.php",
-    }
-)
+ALLOWED_SAIS_PATHS: dict[str, frozenset[str]] = {
+    "oibs2.metu.edu.tr": frozenset(
+        {
+            "/View_Program_Course_Details_64/",
+            "/View_Program_Course_Details_64/main.php",
+            "/View_Student_Course_Categories_178/",
+            "/View_Student_Course_Categories_178/main.php",
+        }
+    ),
+    "student.metu.edu.tr": frozenset(
+        {
+            "/sso/backend/request/user/signin",
+            "/portal/backend/request/route/get_content",
+            "/portal/content.php",
+            "/proxy/Student_Information/main.php",
+            "/proxy//Student_Information/main.php",
+            "/proxy/Student_Information/get.php",
+        }
+    ),
+}
+
+# Only Program 61 (Student Information / Unofficial Transcript) may be opened via Student Portal SSO
+ALLOWED_PORTAL_APP_CODES: frozenset[int] = frozenset({61})
 
 # Explicit registry of forbidden/critical SAIS operations for clear user refusal messages
 FORBIDDEN_SAIS_OPERATIONS: dict[str, str] = {
@@ -86,9 +103,9 @@ def enforce_sais_firewall(url: str, *, payload: dict[str, Any] | None = None) ->
         raise SaisFirewallError(f"SAIS Güvenlik Duvarı engelledi: {exc}") from exc
     parsed = urlparse(validated)
     host = (parsed.hostname or "").lower()
-    if host != "oibs2.metu.edu.tr":
+    if host not in ALLOWED_SAIS_PATHS:
         raise SaisFirewallError(
-            f"SAIS Güvenlik Duvarı engelledi: yalnızca oibs2.metu.edu.tr izinli (gelen: {host})."
+            f"SAIS Güvenlik Duvarı engelledi: yalnızca oibs2.metu.edu.tr ve student.metu.edu.tr izinli (gelen: {host})."
         )
 
     path = parsed.path or "/"
@@ -101,11 +118,20 @@ def enforce_sais_firewall(url: str, *, payload: dict[str, Any] | None = None) ->
                 "Bu işlemi yalnızca kendin https://student.metu.edu.tr/ üzerinden yapabilirsin."
             )
 
-    if path not in ALLOWED_SAIS_PATHS:
+    if path not in ALLOWED_SAIS_PATHS[host]:
         raise SaisFirewallError(
             f"SAIS Güvenlik Duvarı engelledi: '{path}' salt-okunur izin listesinde (allowlist) değil. "
-            "metu-mcp yalnızca güvenli okuma ekranlarına (Program 64 ve 178) erişebilir."
+            "metu-mcp yalnızca güvenli okuma ekranlarına (Program 61, 64 ve 178) erişebilir."
         )
+
+    if host == "student.metu.edu.tr" and path == "/portal/backend/request/route/get_content":
+        app_code = payload.get("app") if payload else None
+        if app_code not in ALLOWED_PORTAL_APP_CODES:
+            label = FORBIDDEN_SAIS_OPERATIONS.get(str(app_code), f"Program {app_code}")
+            raise SaisFirewallError(
+                f"SAIS Güvenlik Duvarı engelledi: '{label}' (app={app_code}) izinli değil. "
+                "Student Portal üzerinden yalnızca salt-okunur Program 61 (Transkript / Öğrenci Bilgisi) açılabilir."
+            )
 
     if payload:
         for k, v in payload.items():
@@ -125,6 +151,7 @@ def get_sais_security_policy() -> dict[str, Any]:
     return {
         "mode": "STRICT_READ_ONLY",
         "allowed_operations": [
+            "Program 61 (Student Information — Transkript): Öğrencinin dönemlik ders notları, GPA/CGPA özeti ve gayriresmi transkript PDF indirme.",
             "Program 64 (View Program Course Details): Dönemlik açılan dersler, şubeler, hocalar, ders saatleri ve önkoşullar (Ankara + Kıbrıs / NCC).",
             "Program 178 (View Student Course Categories): Öğrencinin aldığı/alması gereken MUST, Technical Elective, Non-Technical Elective ve Free Elective ders kategorileri.",
         ],
@@ -315,6 +342,90 @@ def parse_program178_categories_html(html: str) -> list[dict[str, str]]:
         if results:
             break
     return results
+
+
+def parse_program61_transcript_html(html: str) -> dict[str, Any]:
+    """Parse SAIS Program 61 #studentTranscript HTML into structured semesters, courses, and GPA/CGPA."""
+    soup = BeautifulSoup(html, "html.parser")
+    tr_div = soup.find(id="studentTranscript") or soup
+
+    program_label = ""
+    for a in tr_div.find_all("a"):
+        t = _clean(a.get_text(" ", strip=True))
+        if "UNDERGRADUATE" in t.upper() or "GRADUATE" in t.upper() or "MAJOR" in t.upper():
+            program_label = t
+            break
+
+    semesters: list[dict[str, Any]] = []
+    current: dict[str, Any] | None = None
+    latest_cgpa: str | None = None
+
+    for table in tr_div.find_all("table"):
+        for row in table.find_all("tr"):
+            cols = [_clean(c.get_text(" ", strip=True)) for c in row.find_all(["th", "td"])]
+            non_empty = [c for c in cols if c]
+            if not non_empty:
+                continue
+
+            joined = " ".join(non_empty)
+            low = joined.lower()
+            if "course code" in low and "course name" in low:
+                continue
+
+            # Semester header row (e.g. "2025-2026 Fall" or "2026-2027 Spring")
+            if len(non_empty) == 1 and re.search(r"20\d{2}\s*[-–]\s*20\d{2}", non_empty[0]):
+                current = {
+                    "semester": non_empty[0],
+                    "courses": [],
+                    "gpa": None,
+                    "cgpa": None,
+                    "summary_lines": [],
+                }
+                semesters.append(current)
+                continue
+
+            # GPA / CGPA / Standing summary row
+            if "gpa" in low or "cgpa" in low or "standing" in low or "total" in low:
+                m_gpa = re.search(r"\bGPA\s*[:=]?\s*(\d+[.,]\d+)", joined, re.IGNORECASE)
+                m_cgpa = re.search(r"\bCGPA\s*[:=]?\s*(\d+[.,]\d+)", joined, re.IGNORECASE)
+                if current is not None:
+                    if m_gpa:
+                        current["gpa"] = m_gpa.group(1).replace(",", ".")
+                    if m_cgpa:
+                        current["cgpa"] = m_cgpa.group(1).replace(",", ".")
+                        latest_cgpa = current["cgpa"]
+                    current["summary_lines"].append(joined)
+                elif m_cgpa:
+                    latest_cgpa = m_cgpa.group(1).replace(",", ".")
+                continue
+
+            # Course row: [Course Code, Course Name, METU Credit, Grade, Total Credit, ECTS]
+            if len(cols) >= 4 and re.match(r"^[A-Z]{2,5}\s*\d{3,4}", cols[0].upper()):
+                if current is None:
+                    current = {
+                        "semester": "General",
+                        "courses": [],
+                        "gpa": None,
+                        "cgpa": None,
+                        "summary_lines": [],
+                    }
+                    semesters.append(current)
+                current["courses"].append(
+                    {
+                        "code": cols[0],
+                        "name": cols[1],
+                        "metu_credit": cols[2].replace(",", "."),
+                        "grade": cols[3],
+                        "total_credit": cols[4].replace(",", ".") if len(cols) > 4 else "",
+                        "ects": cols[5].replace(",", ".") if len(cols) > 5 else "",
+                    }
+                )
+
+    return {
+        "program": program_label,
+        "latest_cgpa": latest_cgpa,
+        "semesters": semesters,
+    }
 
 
 class MetuSaisClient:
@@ -532,6 +643,124 @@ class MetuSaisClient:
             "count": len(rows),
             "courses": rows,
             "_meta": freshness_meta(str(g2.url), campus=resolved),
+        }
+
+    def get_transcript(
+        self,
+        *,
+        semester: str | None = None,
+        download_pdf: bool = False,
+        output_path: str | Path | None = None,
+    ) -> dict[str, Any]:
+        """Read-only: Fetch the student's SAIS unofficial transcript (Program 61) and optional PDF."""
+        creds = self._creds or load_credentials()
+        if not (creds.username and creds.password):
+            raise SaisError(
+                "SAIS Transkript (Program 61) için ODTÜ kullanıcı adı ve şifresi gerekli (`metu-mcp setup` çalıştırın)."
+            )
+
+        signin_url = enforce_sais_firewall(
+            f"{STUDENT_PORTAL_BASE_URL}/sso/backend/request/user/signin"
+        )
+        r_auth = self._http.post(
+            signin_url,
+            json={"username": creds.username, "password": creds.password},
+        )
+        r_auth.raise_for_status()
+        token = r_auth.headers.get("token")
+        if not token:
+            raise SaisError("SAIS SSO girişi başarısız; kullanıcı adı veya şifreyi kontrol edin.")
+
+        content_req_payload = {"app": 61, "additionalInfo": False}
+        get_content_url = enforce_sais_firewall(
+            f"{STUDENT_PORTAL_BASE_URL}/portal/backend/request/route/get_content",
+            payload=content_req_payload,
+        )
+        r_pkg = self._http.post(
+            get_content_url,
+            headers={"token": token},
+            json=content_req_payload,
+        )
+        r_pkg.raise_for_status()
+        pkg = r_pkg.json().get("pkg")
+        if not pkg:
+            raise SaisError("SAIS Program 61 paketi alınamadı.")
+
+        pkg_url = enforce_sais_firewall(f"{STUDENT_PORTAL_BASE_URL}/portal/content.php?pkg={pkg}")
+        r_bridge = self._http.get(pkg_url)
+        r_bridge.raise_for_status()
+
+        bridge_soup = BeautifulSoup(r_bridge.text, "html.parser")
+        bridge_form = bridge_soup.find("form")
+        if bridge_form is None:
+            raise SaisError("SAIS Program 61 geçiş formu bulunamadı.")
+
+        action_url = enforce_sais_firewall(
+            urljoin(str(r_bridge.url), str(bridge_form.get("action") or ""))
+        )
+        bridge_payload = {
+            str(i["name"]): str(i.get("value") or "")
+            for i in bridge_form.find_all("input")
+            if i.get("name")
+        }
+        r_main = self._http.post(action_url, data=bridge_payload)
+        r_main.raise_for_status()
+
+        parsed = parse_program61_transcript_html(r_main.text)
+        semesters = parsed["semesters"]
+        if semester:
+            sq = semester.strip().lower()
+            semesters = [s for s in semesters if sq in s["semester"].lower()]
+
+        pdf_saved_path: str | None = None
+        if download_pdf:
+            soup_main = BeautifulSoup(r_main.text, "html.parser")
+            tr_div = soup_main.find(id="studentTranscript")
+            pdf_form = None
+            if tr_div:
+                for f in tr_div.find_all("form"):
+                    if f.find("input", {"name": "submit_pdf"}):
+                        pdf_form = f
+                        break
+            if pdf_form is not None:
+                pdf_action = enforce_sais_firewall(
+                    urljoin(str(r_main.url), str(pdf_form.get("action") or "main.php"))
+                )
+                pdf_data = {
+                    str(i["name"]): str(i.get("value") or "")
+                    for i in pdf_form.find_all("input", {"type": "hidden"})
+                    if i.get("name")
+                }
+                pdf_data.update(
+                    {
+                        "submit_pdf": "PDF",
+                        "textEctsCheck": "on",
+                        "textCourseCategoryCheck": "on",
+                    }
+                )
+                enforce_sais_firewall(pdf_action, payload=pdf_data)
+                r_pdf = self._http.post(pdf_action, data=pdf_data)
+                r_pdf.raise_for_status()
+                if r_pdf.content.startswith(b"%PDF"):
+                    target = (
+                        Path(output_path).expanduser()
+                        if output_path
+                        else (Path.home() / ".mcp-metu" / "downloads" / "metu_transcript.pdf")
+                    )
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(r_pdf.content)
+                    pdf_saved_path = str(target)
+
+        resolved = resolve_campus()
+        return {
+            "program": parsed["program"],
+            "semester_count": len(semesters),
+            "total_courses": sum(len(s["courses"]) for s in semesters),
+            "latest_cgpa": parsed["latest_cgpa"],
+            "semesters": semesters,
+            "pdf_saved_path": pdf_saved_path,
+            "note": "Gayriresmi SAIS transkriptidir (Program 61 — salt-okunur). Resmi belge için e-Devlet veya ÖİDB kullanın.",
+            "_meta": freshness_meta(f"{STUDENT_PORTAL_BASE_URL}/portal/", campus=resolved),
         }
 
     @staticmethod

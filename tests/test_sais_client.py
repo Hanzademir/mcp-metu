@@ -10,6 +10,7 @@ from mcp_metu.sais_client import (
     SaisFirewallError,
     enforce_sais_firewall,
     get_sais_security_policy,
+    parse_program61_transcript_html,
     parse_program64_course_detail_html,
     parse_program64_courses_html,
     parse_program64_options_html,
@@ -138,3 +139,40 @@ def test_program64_parsers_and_client():
         assert res["sections"][0]["section"] == "1"
     finally:
         client.close()
+
+
+def test_portal_firewall_allows_only_program61_and_blocks_critical_apps():
+    assert enforce_sais_firewall(
+        "https://student.metu.edu.tr/portal/backend/request/route/get_content",
+        payload={"app": 61, "additionalInfo": False},
+    )
+    for bad_app in (269, 60, 247, 19, 92, 93, 243):
+        with pytest.raises(SaisFirewallError):
+            enforce_sais_firewall(
+                "https://student.metu.edu.tr/portal/backend/request/route/get_content",
+                payload={"app": bad_app, "additionalInfo": False},
+            )
+
+
+def test_program61_transcript_parser():
+    html = """
+    <html><body><div id="studentTranscript">
+      <a href="#0_Transcript">UNDERGRADUATE MAJOR CNG REGISTERED</a>
+      <table>
+        <tr><th>Course Code</th><th>Course Name</th><th>METU Credit</th><th>Grade</th><th>Total Credit</th><th>Ects Credit</th></tr>
+        <tr><td colspan="6">2025-2026 Fall</td></tr>
+        <tr><td>MAT 119</td><td>CALCULUS WITH ANALYTIC GEOMETRY</td><td>5,00</td><td>AA</td><td>20,00</td><td>7.50</td></tr>
+        <tr><td>CNG 111</td><td>INTRO TO COMPUTER ENG</td><td>4,00</td><td>BA</td><td>14,00</td><td>4.00</td></tr>
+        <tr><td colspan="6">GPA: 3,78  CGPA: 3,78</td></tr>
+      </table>
+    </div></body></html>
+    """
+    parsed = parse_program61_transcript_html(html)
+    assert "UNDERGRADUATE MAJOR CNG" in parsed["program"]
+    assert parsed["latest_cgpa"] == "3.78"
+    assert len(parsed["semesters"]) == 1
+    assert parsed["semesters"][0]["semester"] == "2025-2026 Fall"
+    assert parsed["semesters"][0]["gpa"] == "3.78"
+    assert len(parsed["semesters"][0]["courses"]) == 2
+    assert parsed["semesters"][0]["courses"][0]["code"] == "MAT 119"
+    assert parsed["semesters"][0]["courses"][0]["grade"] == "AA"

@@ -944,6 +944,23 @@ def sais_get_course_categories(
 
 
 @mcp.tool()
+def sais_get_transcript(
+    semester: str | None = None,
+    download_pdf: bool = False,
+    output_path: str | None = None,
+) -> dict[str, Any]:
+    """Read-only: Fetch the student's unofficial SAIS transcript (Program 61: semesters, courses, grades, GPA/CGPA) and optionally download the PDF.
+
+    Protected by the hard-coded SAIS Security Firewall (only Program 61 read-only view is allowed).
+    """
+    return get_sais_client().get_transcript(
+        semester=semester,
+        download_pdf=download_pdf,
+        output_path=output_path,
+    )
+
+
+@mcp.tool()
 def plan_conflict_free_schedule(
     course_codes: list[str],
     semester: str | None = None,

@@ -1,7 +1,7 @@
 # metu-mcp
 
 <p>
-  <img alt="Version" src="https://img.shields.io/badge/version-0.7.0-111827">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.8.0-111827">
   <img alt="Campuses" src="https://img.shields.io/badge/campus-Ankara%20%26%20NCC%20(Cyprus)-A3162D">
   <img alt="SAIS Firewall" src="https://img.shields.io/badge/SAIS-Read--Only%20Firewall-16a34a">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-2563eb">
@@ -18,7 +18,7 @@
 
 [Tam çözünürlüklü tanıtım videosu (MP4)](docs/demo.mp4)
 
-## Tüm Özellikler (v0.7.0)
+## Tüm Özellikler (v0.8.0)
 
 | Kategori | Özellikler |
 | :--- | :--- |
@@ -160,6 +160,7 @@ SAIS araçları **kod seviyesinde sabit bir güvenlik duvarıyla (allowlist + de
 | `sais_list_departments` | Aktif kampüsündeki (Ankara veya NCC) tüm bölümleri ve dönem kodlarını listeler (Program 64) |
 | `sais_list_offered_courses` | Seçilen bölüm ve dönemde açılan tüm dersleri kredi ve AKTS bilgileriyle listeler (Program 64) |
 | `sais_get_course_sections` | Bir dersin tüm şubelerini, hocalarını, gün/saatlerini ve dersliklerini getirir (Program 64) |
+| `sais_get_transcript` | Öğrencinin SAIS gayriresmi transkriptini (dönemlik dersler, harf notları, GPA/CGPA) okur ve isterse PDF olarak indirir (Program 61 — salt-okunur) |
 | `sais_get_course_categories` | Kendi ODTÜ hesabınla MUST, Technical Elective, Non-Technical Elective ve Free Elective ders kategorilerini görüntüler (Program 178) |
 | `sais_security_policy` | SAIS güvenlik duvarının izinli ve kalıcı olarak engelli işlemler listesini gösterir |
 
