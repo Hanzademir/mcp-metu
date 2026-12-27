@@ -16,18 +16,22 @@ ODTÜ Ankara ve Kuzey Kıbrıs (KKK / NCC) öğrencileri için yerel çalışan,
 
 [Tam çözünürlüklü tanıtım videosu (MP4)](docs/demo.mp4)
 
-### İlk bakışta neler var?
+## Tüm Özellikler (v0.6.0)
 
-| Alan | Öne çıkan özellikler |
+| Kategori | Özellikler |
 | :--- | :--- |
-| **Çift Kampüs (Ankara + NCC)** | Kurulumda kampüsün sorulur; aksi belirtilmedikçe tüm araçlar Ankara veya Kıbrıs kaynaklarına otomatik yönlenir |
-| **ODTÜClass & ODTÜ Mail** | Dersler, PDF/DOCX okuma, ödev/not/quiz takibi, onaylı gönderim, ekli mail gönderme |
-| **Salt-Okunur SAIS + Planlayıcı** | Açılan dersler & şubeler (`Program 64`), ders kategorileri (`Program 178`) ve **çakışmasız ders programı** çözücü |
-| **SAIS Güvenlik Duvarı** | Kayıt dondurma, kayıt silme (`269`), ekle-sil/çekilme (`60`) ve başvurular kod seviyesinde **kalıcı engelli** |
-| **Kampüs Yaşamı (Canlı)** | Ankara canlı GPS ring / NCC ulaşım, Ankara canlı Mediko doktorları / NCC Mediko, yemekhane, otopark, derslik bulucu (`MM-25`, `TZ-11`) |
-| **Akademik & PDF** | Akademik takvim + birleşik ödev/sınav `.ics`, `catalog.metu.edu.tr`, OpenMETU tez arama, ODTÜ GPA/CGPA hesaplayıcı ve **Unslop minimal A4 PDF** şablonu |
-| **Akademisyen & Asistan** | CET gözetmenlik takvimi (`.ics`), not giriş/danışman onay tarihleri, AVESİS arama, ODTÜClass eğitmen özeti ve ödev/quiz + çözüm anahtarı PDF taslağı |
-| **3 Dakikada Kurulum** | `uv run metu-mcp setup` + tek komutla otomatik istemci kurulumu (`uv run metu-mcp install cursor\|claude\|antigravity`) |
+| **Çift Kampüs Profili (Ankara & Kıbrıs / NCC)** | Kurulumda (`metu-mcp setup`) kampüsün sorulur. Kıbrıs seçersen tüm araçlar aksi belirtilmedikçe otomatik NCC kaynaklarını, Ankara seçersen Ankara kaynaklarını kullanır (`metu-mcp campus ankara\|ncc`). |
+| **ODTÜClass (Moodle REST)** | Kayıtlı dersler, materyaller, PDF/DOCX/kod dosyası okuma, ödev/teslim durumu, quizler, not defteri, forumlar, haftalık özet, değişiklik özeti (`get_digest`) ve açık onaylı (`confirm=True`) yazma araçları. |
+| **ODTÜ Mail (IMAP & SMTP)** | Gelen kutusu okuma/arama, ek listeleme, ekli mail gönderme (önizleme + açık onay zorunlu; Türkçe/İngilizce minik imza). |
+| **Salt-Okunur SAIS + Güvenlik Duvarı** | `Program 64` (207 Ankara & NCC bölümü, açılan dersler, şubeler, hocalar, saatler) ve `Program 178` (MUST / Elective ders kategorileri). **Kayıt dondurma, kayıt silme (`269`), ders ekle-sil/çekilme (`60`) ve başvurular kod seviyesinde kalıcı engellidir.** |
+| **Çakışmasız Ders Programı Planlayıcı** | SAIS şubelerinden *"Cuma boş olsun, 09:40 öncesi ders olmasın"* kurallarıyla çakışmasız tüm şube kombinasyonlarını hesaplar. |
+| **ODTÜ KKK CET & NCC Intranet** | CET vize/final sınav tarihleri, derslikler ve haftalık program + `intranet.ncc.metu.edu.tr` salt-okunur servisleri (Libcal oda rezervasyonu, Telefon Rehberi, Yurtlar, Teknik Hizmetler, Yaz Stajı, Sinerji, Bilişim/VPN SSS ve PDF el kitapçıkları). |
+| **Akademik Takvim & Birleşik `.ics`** | Ankara (ÖİDB) ve Kıbrıs (NCC) akademik takvimleri + ödev, quiz ve CET sınavlarını tek `.ics` dosyasıyla Google/Apple Takvim'e aktarma. |
+| **Kampüs Yaşamı (Canlı Kaynaklı)** | Ankara canlı GPS ring (`ring.metu.edu.tr`) / NCC ulaşım & KİBHAŞ, Ankara canlı Mediko doktor listesi (`srm.metu.edu.tr`) / NCC Mediko saat & acil numaralar, yemekhane & kantinler, Ankara taşıt pulu saat/gün otopark kontrolü, duyurular, derslik/bina bulucu (`MM-25`, `TZ-11`, `SFL-104`). |
+| **Katalog, Müfredat, Kütüphane & GPA** | `catalog.metu.edu.tr` ders sorgu, **8 dönemlik bölüm müfredatı**, özyinelemeli **önkoşul ağacı & uygunluk kontrolü**, `open.metu.edu.tr` tez arama + **APA / IEEE / BibTeX** atıf üretici, Koha kütüphane kataloğu + VPN rehberi, ODTÜ 4.00 yönetmeliğine uygun GPA/CGPA (repeat + hedef ortalama) hesaplayıcı. |
+| **Akademisyenler & Asistanlar İçin** | CET gözetmenlik takvimi + `.ics`, not giriş/danışman onay takvimi filtresi, `avesis.metu.edu.tr` akademisyen araması, ODTÜClass eğitmen özeti ve ödev/quiz + çözüm anahtarı PDF taslağı. |
+| **Unslop Minimal A4 PDF Şablonu** | Beyaz kağıt zemini, `1px` nötr çerçeveler, KaTeX formüller, kesikli çözüm alanı, sayfa altı cevap anahtarı (mor gradyan, glow veya emoji süslemesi yok). |
+| **Tek Komutla Kurulum & Güncelleme** | `uv run metu-mcp setup` + `uv run metu-mcp install cursor\|claude\|antigravity` + şifre/kampüs silinmeden tek komutla `uv run metu-mcp update`. |
 
 > [!IMPORTANT]
 > **SAIS Güvenlik Duvarı (Salt-Okunur Garanti):** `metu-mcp` ODTÜ SAIS/OIBS tarafında **yalnızca okuma** yapar. **Kayıt dondurma, kayıt silme/iptal (`Program 269`), ders ekleme/bırakma/çekilme (`Program 60`), yatay geçiş/ÇAP/burs başvurusu veya kişisel bilgi değişikliği** kod seviyesindeki sabit güvenlik duvarı (`enforce_sais_firewall`) ile kalıcı olarak engellenmiştir. Bu işlemler herhangi bir prompt, komut veya parametreyle açılamaz; istek daha ağa çıkmadan durdurulur.
