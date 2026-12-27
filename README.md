@@ -1,7 +1,7 @@
 # metu-mcp
 
 <p>
-  <img alt="Version" src="https://img.shields.io/badge/version-0.6.0-111827">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.7.0-111827">
   <img alt="Campuses" src="https://img.shields.io/badge/kamp%C3%BCs-Ankara%20%26%20K%C4%B1br%C4%B1s%20(NCC)-A3162D">
   <img alt="SAIS Firewall" src="https://img.shields.io/badge/SAIS-Salt--Okunur%20G%C3%BCvenlik%20Duvar%C4%B1-16a34a">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-2563eb">
@@ -16,7 +16,7 @@ ODTÜ Ankara ve Kuzey Kıbrıs (KKK / NCC) öğrencileri için yerel çalışan,
 
 [Tam çözünürlüklü tanıtım videosu (MP4)](docs/demo.mp4)
 
-## Tüm Özellikler (v0.6.0)
+## Tüm Özellikler (v0.7.0)
 
 | Kategori | Özellikler |
 | :--- | :--- |
@@ -179,7 +179,8 @@ Bu kritik işlemler için doğrudan [student.metu.edu.tr](https://student.metu.e
 | :--- | :--- |
 | `plan_conflict_free_schedule` | SAIS Program 64 şubelerinden *"Cuma boş olsun, 09:40 öncesi ders olmasın"* kurallarıyla çakışmasız ders programı kombinasyonları çıkarır |
 | `export_deadlines_and_exams_ics` | ODTÜClass ödev/quiz tarihleri + NCC CET sınavlarını tek `.ics` dosyasına döküp Google/Apple Takvim'e aktarır |
-| `search_openmetu_theses` | `open.metu.edu.tr` üzerinde ODTÜ tezleri, dönem projeleri ve makaleleri arar (yıl filtresi ve otomatik APA/IEEE/BibTeX kaynakça dahil) |
+| `search_openmetu_theses` | `open.metu.edu.tr` üzerinde alan bazlı arama (`author`, `subject`, `year_from`–`year_to`) + otomatik APA/IEEE/BibTeX kaynakça |
+| `get_openmetu_record` | Bir OpenMETU tez/makalesinin tam özetini (**abstract**), yazarlarını, danışmanını, doğrudan **PDF linkini** ve atıflarını getirir |
 | `format_academic_citation` | Herhangi bir tez, makale veya kitap için temiz APA, IEEE ve BibTeX atıf formatı üretir |
 | `search_library_catalog` | `librarycatalog.metu.edu.tr` (Koha OPAC) üzerinde Ankara ve NCC kütüphane kitaplarını sorgular |
 | `get_library_info` | Ankara Merkez ve NCC Kütüphanesi çalışma saatleri, ödünç kuralları ve kampüs dışı VPN/Proxy veritabanı erişim rehberi |

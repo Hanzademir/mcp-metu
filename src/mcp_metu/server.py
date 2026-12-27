@@ -1023,18 +1023,35 @@ def export_deadlines_and_exams_ics(
 
 @mcp.tool()
 def search_openmetu_theses(
-    query: str,
-    limit: int = 10,
+    query: str = "",
+    author: str | None = None,
+    subject: str | None = None,
     year: int | None = None,
+    year_from: int | None = None,
+    year_to: int | None = None,
+    limit: int = 10,
     include_citations: bool = False,
 ) -> dict[str, Any]:
-    """Search METU theses, term projects, and research articles on open.metu.edu.tr (with optional year filter & APA/IEEE/BibTeX citations)."""
+    """Fielded search on open.metu.edu.tr (free-text, author, subject, year / year_from..year_to, APA/IEEE/BibTeX citations)."""
     return get_library_client().search_openmetu(
         query,
-        limit=limit,
+        author=author,
+        subject=subject,
         year=year,
+        year_from=year_from,
+        year_to=year_to,
+        limit=limit,
         include_citations=include_citations,
     )
+
+
+@mcp.tool()
+def get_openmetu_record(
+    handle_url_or_id: str,
+    campus: str | None = None,
+) -> dict[str, Any]:
+    """Fetch complete metadata (abstract, authors, advisor, subjects, direct PDF link, APA/IEEE/BibTeX citations) for an OpenMETU thesis/article."""
+    return get_library_client().get_openmetu_record(handle_url_or_id, campus=campus)
 
 
 @mcp.tool()

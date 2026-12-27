@@ -9,7 +9,7 @@ from urllib.parse import urlencode, urljoin
 import httpx
 from bs4 import BeautifulSoup
 
-from mcp_metu.http_security import validate_metu_url
+from mcp_metu.http_security import validate_metu_url, wait_for_rate_limit
 from mcp_metu.profile import Campus, freshness_meta, resolve_campus
 
 OPENMETU_SEARCH_URL = "https://open.metu.edu.tr/discover"
@@ -119,29 +119,58 @@ class MetuLibraryClient:
 
     def search_openmetu(
         self,
-        query: str,
+        query: str = "",
         *,
-        limit: int = 10,
+        author: str | None = None,
+        subject: str | None = None,
         year: int | None = None,
+        year_from: int | None = None,
+        year_to: int | None = None,
+        limit: int = 10,
         include_citations: bool = False,
         campus: str | None = None,
     ) -> dict[str, Any]:
-        """Search METU theses, term projects, and publications on open.metu.edu.tr."""
-        q = query.strip()
-        if not q:
-            raise ValueError("Search query cannot be empty.")
+        """Fielded search on open.metu.edu.tr (free-text, author, subject, year / year range, citations)."""
+        parts = [p.strip() for p in (query, author or "", subject or "") if p and p.strip()]
+        combined_query = " ".join(parts)
+        if not combined_query:
+            raise ValueError("Provide at least one of query, author, or subject.")
         cap = max(1, min(limit, 25))
         resolved: Campus = resolve_campus(campus)
 
         url = validate_metu_url(OPENMETU_SEARCH_URL)
-        resp = self._http.get(url, params={"query": q})
+        wait_for_rate_limit()
+        resp = self._http.get(url, params={"query": combined_query})
         resp.raise_for_status()
-        items = self.parse_openmetu_html(resp.text, base_url=str(resp.url), limit=cap * 2)
-        if year is not None:
-            y_str = str(year)
+        items = self.parse_openmetu_html(resp.text, base_url=str(resp.url), limit=cap * 3)
+
+        if author:
+            aq = author.strip().lower()
             items = [
-                it for it in items if y_str in it.get("details", "") or y_str in it.get("title", "")
+                it
+                for it in items
+                if aq in it.get("details", "").lower() or aq in it.get("title", "").lower()
             ]
+
+        if year is not None or year_from is not None or year_to is not None:
+            filtered: list[dict[str, Any]] = []
+            for it in items:
+                m_y = re.search(
+                    r"\b((?:19|20)\d{2})\b",
+                    f"{it.get('details', '')} {it.get('title', '')}",
+                )
+                if not m_y:
+                    continue
+                y_num = int(m_y.group(1))
+                if year is not None and y_num != year:
+                    continue
+                if year_from is not None and y_num < year_from:
+                    continue
+                if year_to is not None and y_num > year_to:
+                    continue
+                filtered.append(it)
+            items = filtered
+
         items = items[:cap]
 
         if include_citations:
@@ -156,10 +185,103 @@ class MetuLibraryClient:
                 )
 
         return {
-            "query": q,
+            "query": combined_query,
+            "filters": {
+                "author": author,
+                "subject": subject,
+                "year": year,
+                "year_from": year_from,
+                "year_to": year_to,
+            },
             "count": len(items),
             "results": items,
             "_meta": freshness_meta(str(resp.url), campus=resolved),
+        }
+
+    def get_openmetu_record(
+        self,
+        handle_url_or_id: str,
+        *,
+        campus: str | None = None,
+    ) -> dict[str, Any]:
+        """Fetch complete metadata (abstract, authors, advisor, subjects, PDF links, citations) for an OpenMETU record."""
+        raw = handle_url_or_id.strip()
+        if not raw:
+            raise ValueError("handle_url_or_id cannot be empty.")
+        if raw.startswith("https://"):
+            url = validate_metu_url(raw)
+        elif raw.startswith("/handle/"):
+            url = validate_metu_url(f"https://open.metu.edu.tr{raw}")
+        else:
+            cleaned_id = raw.lstrip("/")
+            if not cleaned_id.startswith("11511/"):
+                cleaned_id = f"11511/{cleaned_id}"
+            url = validate_metu_url(f"https://open.metu.edu.tr/handle/{cleaned_id}")
+
+        resolved: Campus = resolve_campus(campus)
+        wait_for_rate_limit()
+        resp = self._http.get(url)
+        resp.raise_for_status()
+        parsed = self.parse_openmetu_record_html(resp.text, source_url=str(resp.url))
+        parsed["_meta"] = freshness_meta(str(resp.url), campus=resolved)
+        return parsed
+
+    @staticmethod
+    def parse_openmetu_record_html(html: str, *, source_url: str) -> dict[str, Any]:
+        """Parse OpenMETU DSpace item page Dublin Core / citation meta tags and PDF links."""
+        soup = BeautifulSoup(html, "html.parser")
+
+        def _metas(*names: str) -> list[str]:
+            vals: list[str] = []
+            low_names = {n.lower() for n in names}
+            for tag in soup.find_all("meta"):
+                name = str(tag.get("name") or "").lower()
+                content = _clean(str(tag.get("content") or ""))
+                if name in low_names and content and content not in vals:
+                    vals.append(content)
+            return vals
+
+        titles = _metas("citation_title", "dc.title")
+        title = titles[0] if titles else ""
+        if not title and soup.find("h2"):
+            title = _clean(soup.find("h2").get_text(" ", strip=True))
+
+        authors = _metas("citation_author", "dc.creator")
+        advisors = _metas("dc.contributor.advisor", "dc.contributor")
+        dates = _metas("citation_date", "dc.date.issued", "dcterms.issued")
+        abstracts = _metas("dcterms.abstract", "dc.description.abstract", "description")
+        subjects = _metas("citation_keywords", "dc.subject")
+        pdf_urls = _metas("citation_pdf_url")
+
+        for a in soup.find_all("a", href=True):
+            href = str(a["href"]).strip()
+            if "/bitstream/" in href and ".pdf" in href.lower():
+                abs_pdf = urljoin(source_url, href)
+                if abs_pdf not in pdf_urls:
+                    pdf_urls.append(abs_pdf)
+
+        year_str = "n.d."
+        if dates:
+            m_y = re.search(r"\b((?:19|20)\d{2})\b", dates[0])
+            year_str = m_y.group(1) if m_y else dates[0]
+
+        citations = format_citation(
+            title=title or "OpenMETU Record",
+            authors=", ".join(authors) if authors else "METU Researcher",
+            year=year_str,
+            url=source_url,
+        )
+        return {
+            "url": source_url,
+            "title": title,
+            "authors": authors,
+            "advisors": advisors,
+            "date": dates[0] if dates else "",
+            "year": year_str,
+            "abstract": abstracts[0] if abstracts else "",
+            "subjects": subjects[:15],
+            "pdf_urls": pdf_urls[:5],
+            "citations": citations,
         }
 
     @staticmethod

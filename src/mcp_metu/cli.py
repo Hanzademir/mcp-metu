@@ -260,6 +260,8 @@ def _cmd_config(client_name: str) -> int:
         "cursor": "Cursor -> .cursor/mcp.json veya ~/.cursor/mcp.json",
         "claude": "Claude Desktop -> claude_desktop_config.json (veya Claude Code: `claude mcp add metu-mcp -- metu-mcp serve`)",
         "antigravity": "Antigravity -> ~/.gemini/antigravity/mcp_config.json",
+        "cherry": "Cherry Studio -> Settings -> MCP Server -> Add JSON",
+        "generic": "Standart MCP İstemcisi (Windsurf, Zed, Cline, Continue vb.)",
     }
     print(f"# {hints.get(client_name, client_name)}")
     print(json.dumps(payload, indent=2, ensure_ascii=False))
@@ -293,11 +295,12 @@ def main(argv: list[str] | None = None) -> None:
     )
 
     cfg_parser = sub.add_parser(
-        "config", help="Cursor, Claude veya Antigravity MCP config çıktısı üret"
+        "config",
+        help="Cursor, Claude, Antigravity, Cherry Studio veya genel MCP config çıktısı üret",
     )
     cfg_parser.add_argument(
         "client",
-        choices=["cursor", "claude", "antigravity"],
+        choices=["cursor", "claude", "antigravity", "cherry", "generic"],
         help="Hedef istemci",
     )
 
