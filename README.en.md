@@ -17,6 +17,9 @@ An unofficial, local-first Model Context Protocol (MCP) server for **METU (ODTÜ
 
 [Full-resolution demo video (MP4)](docs/demo.mp4)
 
+> [!TIP]
+> **Want to build an MCP server for another university?** Check out our universal template & live auto-discovery kit for any university (Harvard, ITU, Stanford, etc.) with the same hard-coded SIS firewall: **[`university-mcp-kit`](https://github.com/Hanzademir/university-mcp-kit)**.
+
 > [!IMPORTANT]
 > **Hard-Coded SAIS Security Firewall (Read-Only Guarantee):** `metu-mcp` is strictly **read-only** for METU SAIS/OIBS. Registration freeze (leave of absence), registration cancellation (`Program 269`), course add/drop/withdraw (`Program 60`), transfer/double-major/scholarship petitions, and personal data edits are permanently blocked in code (`enforce_sais_firewall`) before any network request can leave your machine. No prompt or parameter can override this firewall.
 

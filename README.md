@@ -35,6 +35,9 @@
 | **Unslop Minimal A4 PDF Şablonu** | Beyaz kağıt zemini, `1px` nötr çerçeveler, KaTeX formüller, kesikli çözüm alanı, sayfa altı cevap anahtarı (mor gradyan, glow veya emoji süslemesi yok). |
 | **Tek Komutla Kurulum & Güncelleme** | `uv run metu-mcp setup` + `uv run metu-mcp install cursor\|claude\|antigravity` + şifre/kampüs silinmeden tek komutla `uv run metu-mcp update`. |
 
+> [!TIP]
+> **Başka bir üniversite için kendi MCP'ni oluşturmak ister misin?** İTÜ, Harvard, Boğaziçi, Stanford veya herhangi bir üniversite için aynı güvenlik duvarıyla çalışan evrensel şablon & otomatik servis keşif aracı: **[`university-mcp-kit`](https://github.com/Hanzademir/university-mcp-kit)**.
+
 > [!IMPORTANT]
 > **SAIS Güvenlik Duvarı (Salt-Okunur Garanti):** `metu-mcp` ODTÜ SAIS/OIBS tarafında **yalnızca okuma** yapar. **Kayıt dondurma, kayıt silme/iptal (`Program 269`), ders ekleme/bırakma/çekilme (`Program 60`), yatay geçiş/ÇAP/burs başvurusu veya kişisel bilgi değişikliği** kod seviyesindeki sabit güvenlik duvarı (`enforce_sais_firewall`) ile kalıcı olarak engellenmiştir. Bu işlemler herhangi bir prompt, komut veya parametreyle açılamaz; istek daha ağa çıkmadan durdurulur.
 
