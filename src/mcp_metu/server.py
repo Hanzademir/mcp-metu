@@ -15,6 +15,13 @@ from mcp_metu.campus_life import CampusLifeClient
 from mcp_metu.campus_map import find_campus_location as _find_campus_location
 from mcp_metu.cet_client import MetuCetClient, extract_course_codes
 from mcp_metu.config import get_settings
+from mcp_metu.faculty import (
+    FacultyClient,
+    build_instructor_worksheet_prompt,
+    export_proctoring_ics,
+    filter_faculty_calendar_deadlines,
+    filter_proctoring_duties,
+)
 from mcp_metu.file_reader import extract_text_from_file
 from mcp_metu.library import MetuLibraryClient
 from mcp_metu.mail_client import MetuMailClient, MetuMailError, resolve_mail_footer
@@ -57,6 +64,21 @@ _campus_life_client: CampusLifeClient | None = None
 _catalog_client: CourseCatalogClient | None = None
 _sais_client: MetuSaisClient | None = None
 _library_client: MetuLibraryClient | None = None
+_faculty_client: FacultyClient | None = None
+
+
+def get_faculty_client() -> FacultyClient:
+    """Return a lazily initialized shared FacultyClient instance."""
+    global _faculty_client
+    if _faculty_client is None:
+        _faculty_client = FacultyClient()
+    return _faculty_client
+
+
+def set_faculty_client(client: FacultyClient | None) -> None:
+    """Override the shared FacultyClient (used in tests)."""
+    global _faculty_client
+    _faculty_client = client
 
 
 def get_library_client() -> MetuLibraryClient:
@@ -1004,6 +1026,133 @@ def find_campus_location(
 ) -> dict[str, Any]:
     """Find an Ankara or NCC classroom code (e.g. 'MM-25', 'TZ-11', 'SFL 104') or building with ring route tips."""
     return _find_campus_location(query, campus=campus)
+
+
+@mcp.tool()
+def faculty_get_proctoring_schedule(
+    proctor_name: str,
+    exam_type: str = "all",
+    upcoming_only: bool = True,
+    export_ics: bool = False,
+    output_path: str | None = None,
+) -> dict[str, Any]:
+    """Faculty/TA: Find all CET midterm/final proctoring duties for a given proctor name, with optional .ics export."""
+    all_exams = get_cet_client().get_exam_schedule(
+        exam_type=exam_type,
+        upcoming_only=upcoming_only,
+    )
+    duties = filter_proctoring_duties(all_exams, proctor_name)
+    res: dict[str, Any] = {
+        "proctor_query": proctor_name,
+        "count": len(duties),
+        "duties": duties,
+    }
+    if export_ics:
+        ics_text, count = export_proctoring_ics(duties, proctor_name=proctor_name)
+        target = (
+            Path(output_path).expanduser()
+            if output_path
+            else (get_settings().downloads_dir / "metu_proctoring_schedule.ics")
+        )
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(ics_text, encoding="utf-8")
+        res["ics_saved_path"] = str(target)
+        res["ics_event_count"] = count
+    return res
+
+
+@mcp.tool()
+def faculty_get_calendar_deadlines(
+    academic_year: str | None = None,
+    term: str | None = None,
+    upcoming_only: bool = True,
+    lang: str = "tr",
+    campus: str | None = None,
+    export_ics: bool = False,
+    output_path: str | None = None,
+) -> dict[str, Any]:
+    """Faculty/Advisor: Filter official Ankara or NCC academic calendar for grade submission, advisor approval, and exam deadlines."""
+    cal = get_calendar_client().get_calendar(
+        academic_year=academic_year,
+        term=term,
+        upcoming_only=upcoming_only,
+        lang=lang,
+        campus=campus,
+    )
+    filtered = filter_faculty_calendar_deadlines(cal["events"])
+    res: dict[str, Any] = {
+        "campus": cal["campus"],
+        "academic_year": cal["academic_year"],
+        "count": len(filtered),
+        "deadlines": filtered,
+        "_meta": cal.get("_meta"),
+    }
+    if export_ics:
+        cal_name = f"ODTÜ Akademisyen Takvimi {cal['academic_year']}"
+        ics_text = export_events_to_ics(filtered, calendar_name=cal_name)
+        target = (
+            Path(output_path).expanduser()
+            if output_path
+            else (
+                get_settings().downloads_dir / f"metu_faculty_deadlines_{cal['academic_year']}.ics"
+            )
+        )
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(ics_text, encoding="utf-8")
+        res["ics_saved_path"] = str(target)
+    return res
+
+
+@mcp.tool()
+def faculty_search_avesis(
+    query: str,
+    limit: int = 10,
+    campus: str | None = None,
+) -> dict[str, Any]:
+    """Faculty/Research: Search avesis.metu.edu.tr for METU researchers, publications, and academic profiles."""
+    return get_faculty_client().search_avesis(query, limit=limit, campus=campus)
+
+
+@mcp.tool()
+def faculty_course_teaching_overview(course: str) -> dict[str, Any]:
+    """Faculty/TA: Summarize an ODTUClass course's assignments, quizzes, forums, and recent student discussions."""
+    client = get_client()
+    resolved = client.resolve_course(course)
+    cid = int(resolved["id"])
+    assignments = client.get_assignments(course_ids=[cid])
+    quizzes = client.get_quizzes(course_ids=[cid])
+    forums = client.get_forums(course_ids=[cid])
+    recent_discussions: list[dict[str, Any]] = []
+    for f in forums[:5]:
+        try:
+            discs = client.get_forum_discussions(int(f["id"]), limit=5)
+            for d in discs:
+                recent_discussions.append({"forum": f.get("name"), **d})
+        except Exception:
+            continue
+    return {
+        "course": resolved,
+        "assignment_count": len(assignments),
+        "assignments": assignments,
+        "quiz_count": len(quizzes),
+        "quizzes": quizzes,
+        "forum_count": len(forums),
+        "recent_discussions": recent_discussions[:15],
+    }
+
+
+@mcp.prompt()
+def faculty_worksheet_draft(
+    course: str,
+    topic: str,
+    include_solution_key: bool = True,
+) -> str:
+    """Generate an unslopped minimal A4 Student Worksheet + separate Instructor Solution Key PDF draft."""
+    return build_instructor_worksheet_prompt(
+        course=course,
+        topic=topic,
+        include_solution_key=include_solution_key,
+    )
 
 
 @mcp.tool()

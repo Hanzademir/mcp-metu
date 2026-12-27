@@ -1,7 +1,7 @@
 # metu-mcp
 
 <p>
-  <img alt="Version" src="https://img.shields.io/badge/version-0.3.0-111827">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.4.0-111827">
   <img alt="Campuses" src="https://img.shields.io/badge/kamp%C3%BCs-Ankara%20%26%20K%C4%B1br%C4%B1s%20(NCC)-A3162D">
   <img alt="SAIS Firewall" src="https://img.shields.io/badge/SAIS-Salt--Okunur%20G%C3%BCvenlik%20Duvar%C4%B1-16a34a">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-2563eb">
@@ -26,6 +26,7 @@ ODTÜ Ankara ve Kuzey Kıbrıs (KKK / NCC) öğrencileri için yerel çalışan,
 | **SAIS Güvenlik Duvarı** | Kayıt dondurma, kayıt silme (`269`), ekle-sil/çekilme (`60`) ve başvurular kod seviyesinde **kalıcı engelli** |
 | **Kampüs Yaşamı (Canlı)** | Ankara canlı GPS ring / NCC ulaşım, Ankara canlı Mediko doktorları / NCC Mediko, yemekhane, otopark, derslik bulucu (`MM-25`, `TZ-11`) |
 | **Akademik & PDF** | Akademik takvim + birleşik ödev/sınav `.ics`, `catalog.metu.edu.tr`, OpenMETU tez arama, ODTÜ GPA/CGPA hesaplayıcı ve **Unslop minimal A4 PDF** şablonu |
+| **Akademisyen & Asistan** | CET gözetmenlik takvimi (`.ics`), not giriş/danışman onay tarihleri, AVESİS arama, ODTÜClass eğitmen özeti ve ödev/quiz + çözüm anahtarı PDF taslağı |
 | **3 Dakikada Kurulum** | `uv run metu-mcp setup` + tek komutla otomatik istemci kurulumu (`uv run metu-mcp install cursor\|claude\|antigravity`) |
 
 > [!IMPORTANT]
@@ -174,6 +175,16 @@ Bu kritik işlemler için doğrudan [student.metu.edu.tr](https://student.metu.e
 | `search_openmetu_theses` | `open.metu.edu.tr` üzerinde ODTÜ tezleri, dönem projeleri ve makaleleri arar |
 | `search_library_catalog` | `librarycatalog.metu.edu.tr` (Koha OPAC) üzerinde Ankara ve NCC kütüphane kitaplarını sorgular |
 | `find_campus_location` | Ankara (`MM-25`, `BMB-1`, `U3`, `EA-102`) ve Kıbrıs (`TZ-11`, `SZ-20`, `SFL-104`, `R-105`) derslik kodu & bina konumunu ring önerisiyle bulur |
+
+### Akademisyenler ve Asistanlar İçin (Ankara & Kıbrıs)
+
+| Araç / Prompt | Açıklama |
+| :--- | :--- |
+| `faculty_get_proctoring_schedule` | CET sınav tablolarında ismine göre tüm vize/final gözetmenlik görevlerini bulur ve isteğe bağlı `.ics` takvimine aktarır |
+| `faculty_get_calendar_deadlines` | Ankara (ÖİDB) veya NCC akademik takviminden not giriş, danışman onay, mazeret/bütünleme ve anket son tarihlerini filtreler (`.ics` destekli) |
+| `faculty_search_avesis` | `avesis.metu.edu.tr` üzerinde akademisyen profili, araştırma alanı ve yayın arar |
+| `faculty_course_teaching_overview` | ODTÜClass dersindeki ödevleri, quizleri, forumları ve son öğrenci tartışmalarını eğitmen/asistan özetinde toplar |
+| `faculty_worksheet_draft` *(Prompt)* | Ders slaytlarından öğrenciler için **Unslop minimal A4** alıştırma/ödev/quiz kağıdı + ayrı eğitmen çözüm anahtarı taslağı üretir |
 
 ### Çalışma kitabı & PDF tasarım ilkeleri (Unslop / Minimal)
 
