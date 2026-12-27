@@ -1,4 +1,4 @@
-"""Generate a crisp 1280x720 promo video (docs/demo.mp4) and GIF (docs/demo.gif) for mcp-metu."""
+"""Generate a crisp 1280x720 promo video (docs/demo.mp4) and GIF (docs/demo.gif) for metu-mcp v0.3.0."""
 
 from __future__ import annotations
 
@@ -74,11 +74,11 @@ def draw_window_chrome(draw: ImageDraw.ImageDraw, tab_label: str) -> None:
     # Window dots (subtle muted neutral)
     for x in [92, 112, 132]:
         draw.ellipse([x - 5, 65, x + 5, 75], fill=(66, 72, 84))
-    draw.text((160, 58), "mcp-metu", font=F_BODY_B, fill=TEXT_PRI)
+    draw.text((160, 58), "metu-mcp", font=F_BODY_B, fill=TEXT_PRI)
     draw.text((264, 60), f"/  {tab_label}", font=F_SMALL, fill=TEXT_MUTED)
     # Right status indicator
-    draw.ellipse([W - 252, 66, W - 244, 74], fill=GREEN)
-    draw.text((W - 236, 60), "*.metu.edu.tr  •  Yerel", font=F_SMALL, fill=TEXT_SEC)
+    draw.ellipse([W - 296, 66, W - 288, 74], fill=GREEN)
+    draw.text((W - 280, 60), "*.metu.edu.tr  •  Ankara & NCC", font=F_SMALL, fill=TEXT_SEC)
 
 
 def render_intro(t: float, dur: float) -> Image.Image:
@@ -92,15 +92,21 @@ def render_intro(t: float, dur: float) -> Image.Image:
     bar_w = int(64 * a)
     draw.rounded_rectangle([120, 196, 120 + bar_w, 202], radius=3, fill=ACCENT)
 
-    draw.text((120, 224), "mcp-metu", font=F_HERO, fill=_blend(BG, TEXT_PRI, a))
+    draw.text((120, 224), "metu-mcp", font=F_HERO, fill=_blend(BG, TEXT_PRI, a))
     draw.text(
         (120, 304),
-        "ODTÜClass, akademik takvim, ODTÜ Mail ve yemekhane tek asistanda.",
+        "ODTÜ Ankara ve Kuzey Kıbrıs (NCC) için yerel yapay zeka asistanı.",
         font=F_SUB,
         fill=_blend(BG, TEXT_SEC, a2),
     )
 
-    pills = ["Cursor", "Claude Desktop / Code", "Antigravity", "Açık kaynak"]
+    pills = [
+        "Ankara + Kıbrıs (NCC)",
+        "Cursor / Claude / Antigravity",
+        "SAIS Güvenlik Duvarı",
+        "Unslop PDF",
+        "%100 Yerel",
+    ]
     px = 120
     for pill in pills:
         bbox = draw.textbbox((0, 0), pill, font=F_SMALL)
@@ -203,23 +209,25 @@ def render_outro(t: float) -> Image.Image:
     a2 = _ease_out(max(0.0, (t - 0.5) / 0.6))
 
     draw.rounded_rectangle([120, 200, 184, 206], radius=3, fill=ACCENT)
-    draw.text((120, 226), "2 dakikada kur, hemen dene", font=F_HERO, fill=_blend(BG, TEXT_PRI, a))
+    draw.text(
+        (120, 226), "3 dakikada kur, tek komutla bağla", font=F_HERO, fill=_blend(BG, TEXT_PRI, a)
+    )
 
     # Command box
-    draw.rounded_rectangle([120, 326, 920, 446], radius=10, fill=SURFACE, outline=BORDER, width=1)
+    draw.rounded_rectangle([120, 318, 1020, 470], radius=10, fill=SURFACE, outline=BORDER, width=1)
     cmds = [
-        "$ git clone https://github.com/Hanzademir/mcp-metu.git",
-        "$ cd mcp-metu && uv sync",
-        "$ uv run mcp-metu setup",
+        "$ git clone https://github.com/Hanzademir/mcp-metu.git && cd mcp-metu",
+        "$ uv sync && uv run metu-mcp setup",
+        "$ uv run metu-mcp install antigravity   # veya cursor / claude",
     ]
     cy = 344
     for c in cmds:
         draw.text((146, cy), c, font=F_MONO_B, fill=_blend(BG, TEXT_PRI, a2))
-        cy += 32
+        cy += 38
 
     draw.text(
-        (120, 480),
-        "github.com/Hanzademir/mcp-metu  •  MIT Lisansı  •  %100 yerel",
+        (120, 498),
+        "github.com/Hanzademir/mcp-metu  •  v0.3.0  •  MIT Lisansı  •  %100 yerel",
         font=F_SUB,
         fill=_blend(BG, TEXT_SEC, a2),
     )
@@ -237,21 +245,27 @@ def main() -> None:
             "chat",
             5.4,
             (
-                "ODTÜClass + Yemekhane",
-                "Bu hafta ODTÜClass'ta neyim var ve bugün yemekhanede ne çıkıyor?",
-                ["get_week_overview", "get_cafeteria_menu"],
-                "Haftalık Özet ve Günün Menüsü",
+                "SAIS Planlayıcı + Güvenlik Duvarı",
+                "CNG 223 ve EEE 281 için Cuma boş çakışmasız program kur; kayıt silme yapabilir misin?",
+                ["plan_conflict_free_schedule", "sais_security_policy"],
+                "Çakışmasız Program (6 Seçenek) + SAIS Güvenlik Duvarı",
                 [
                     (
-                        "Kayıtlı dersler",
-                        "11 ders senkronize (MAT 219, CNG 213, EEE 281, BUS 111...)",
+                        "Seçenek 1 (NCC)",
+                        "CNG 223 Sec 1 (Ever Enver) + EEE 281 Sec 1 (Demir S.M.)",
                     ),
                     (
-                        "Yaklaşan teslim",
-                        "Group Presentation (teslim durumu ve takvim kontrol edildi)",
+                        "Kısıt kontrolü",
+                        "Çakışma yok  •  Cuma tamamen boş  •  SAIS Program 64 canlı",
                     ),
-                    ("Öğle & Akşam", "Mantar çorba, etli taze fasulye, börek, ayran"),
-                    ("Vejetaryen", "Taze fasulye  •  Aylık menü PDF bağlantısı hazır"),
+                    (
+                        "Güvenlik Duvarı",
+                        "Kayıt dondurma, kayıt silme (269) ve ekle-sil KALICI ENGELLİ",
+                    ),
+                    (
+                        "Salt-okunur kilit",
+                        "Yasaklı istekler ağa çıkmadan SaisFirewallError ile durdurulur",
+                    ),
                 ],
             ),
         ),
@@ -259,40 +273,55 @@ def main() -> None:
             "chat",
             5.4,
             (
-                "ODTÜClass PDF Analizi",
-                "MAT 219 Midterm 2 sonrası konuları ve suggested problems PDF'ini hazırla.",
-                ["get_course_contents", "download_and_read_file"],
-                "MAT 219 Final Çalışma Kitabı Oluşturuldu",
+                "Çift Kampüs: Ankara & Kıbrıs",
+                "Canlı ring nerede, Mediko'da kim var, MM-25 ve TZ-11 hangi binada?",
+                ["get_transport_info", "get_mediko_info", "find_campus_location"],
+                "Ankara & Kıbrıs Kampüs Yaşamı (Canlı Kaynaklı)",
                 [
-                    ("Syllabus analizi", "Midterm 2 sonrası: §3.4–3.6, Chapter 6 ve Chapter 10"),
                     (
-                        "Kitap soruları",
-                        "Boyce & DiPrima 10th ed. PDF'inden 66 birebir soru çekildi",
+                        "Canlı Ring / Ulaşım",
+                        "Ankara ring.metu.edu.tr GPS  •  NCC Kalkanlı/Güzelyurt & KİBHAŞ",
                     ),
                     (
-                        "Çıktı formatı",
-                        "12 sayfa: Sıfırdan konu özeti + karışık çalışma kitabı + cevaplar",
+                        "Mediko & Yemekhane",
+                        "Ankara SRM canlı hekim listesi  •  NCC saat/acil & kantinler",
                     ),
                     (
-                        "Yazma güvenliği",
-                        "Ödev yükleme ve forum araçları açık onay olmadan çalışmaz",
+                        "Derslik Bulucu",
+                        "MM-25 → Mühendislik Merkezi  |  TZ-11 → NCC T-Blok Zemin",
+                    ),
+                    (
+                        "Otopark & Duyuru",
+                        "Kahverengi pul saat kontrolü  •  Her yanıtta kaynak + saat",
                     ),
                 ],
             ),
         ),
         (
             "chat",
-            5.2,
+            5.4,
             (
-                "Akademik Takvim + ODTÜ Mail",
-                "Yeni dönem ne zaman başlıyor, son maillerimde önemli ne var?",
-                ["get_academic_calendar", "mail_list_messages"],
-                "2026-2027 Bahar Takvimi ve Gelen Kutusu",
+                "ODTÜClass + CET + GPA + Unslop PDF",
+                "Final sınavlarımı .ics yap, GPA'mı hesapla ve unslop çalışma PDF'i üret.",
+                ["export_deadlines_and_exams_ics", "calculate_gpa", "search_openmetu_theses"],
+                "Akademik Asistan & Minimal A4 Çalışma Kitabı",
                 [
-                    ("Etkileşimli kayıt", "10 – 12 Şubat 2027 (ÖİDB resmi takvimi)"),
-                    ("Ders başlangıcı", "15 Şubat 2027 (Ön lisans, lisans, lisansüstü)"),
-                    ("Son mail #1", "[EEE 281 Section 1] Quiz 2 Grades"),
-                    ("Son mail #2", "CNG 213 All Sections: Assignment Grades"),
+                    (
+                        "Tek .ics Takvim",
+                        "ODTÜClass ödev/quiz + NCC CET sınavları tek dosyada",
+                    ),
+                    (
+                        "ODTÜ GPA / CGPA",
+                        "4.00 ölçeği, repeat değişimi, Honor durumu ve hedef planı",
+                    ),
+                    (
+                        "Katalog & OpenMETU",
+                        "catalog.metu.edu.tr önkoşulları + open.metu.edu.tr tezleri",
+                    ),
+                    (
+                        "Unslop A4 PDF",
+                        "Minimal beyaz zemin, KaTeX formüller, kesikli çözüm alanı",
+                    ),
                 ],
             ),
         ),

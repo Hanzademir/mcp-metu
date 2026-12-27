@@ -1,6 +1,12 @@
 # metu-mcp
 
-[English README](README.en.md)
+<p>
+  <img alt="Version" src="https://img.shields.io/badge/version-0.3.0-111827">
+  <img alt="Campuses" src="https://img.shields.io/badge/kamp%C3%BCs-Ankara%20%26%20K%C4%B1br%C4%B1s%20(NCC)-A3162D">
+  <img alt="SAIS Firewall" src="https://img.shields.io/badge/SAIS-Salt--Okunur%20G%C3%BCvenlik%20Duvar%C4%B1-16a34a">
+  <img alt="License" src="https://img.shields.io/badge/license-MIT-2563eb">
+  <a href="README.en.md"><img alt="English README" src="https://img.shields.io/badge/docs-English-475569"></a>
+</p>
 
 ODTÜ Ankara ve Kuzey Kıbrıs (KKK / NCC) öğrencileri için yerel çalışan, resmi olmayan bir Model Context Protocol (MCP) sunucusu. ODTÜClass derslerini, ödevlerini, notlarını, duyurularını, ODTÜ e-postalarını, CET sınav takvimini, salt-okunur SAIS şube/program planlayıcıyı, akademik takvimi (`.ics` dahil), yemekhaneyi, canlı ringleri, Mediko doktor durumunu, otopark kurallarını, derslik/bina bulucuyu, OpenMETU tez aramasını, ders kataloğunu ve yönetmeliğe uygun GPA hesabını Cursor, Claude (Desktop veya Code) ve Antigravity üzerinden doğrudan kullanabilirsin.
 
@@ -9,6 +15,18 @@ ODTÜ Ankara ve Kuzey Kıbrıs (KKK / NCC) öğrencileri için yerel çalışan,
 ![metu-mcp tanıtımı](docs/demo.gif)
 
 [Tam çözünürlüklü tanıtım videosu (MP4)](docs/demo.mp4)
+
+### İlk bakışta neler var?
+
+| Alan | Öne çıkan özellikler |
+| :--- | :--- |
+| **Çift Kampüs (Ankara + NCC)** | Kurulumda kampüsün sorulur; aksi belirtilmedikçe tüm araçlar Ankara veya Kıbrıs kaynaklarına otomatik yönlenir |
+| **ODTÜClass & ODTÜ Mail** | Dersler, PDF/DOCX okuma, ödev/not/quiz takibi, onaylı gönderim, ekli mail gönderme |
+| **Salt-Okunur SAIS + Planlayıcı** | Açılan dersler & şubeler (`Program 64`), ders kategorileri (`Program 178`) ve **çakışmasız ders programı** çözücü |
+| **SAIS Güvenlik Duvarı** | Kayıt dondurma, kayıt silme (`269`), ekle-sil/çekilme (`60`) ve başvurular kod seviyesinde **kalıcı engelli** |
+| **Kampüs Yaşamı (Canlı)** | Ankara canlı GPS ring / NCC ulaşım, Ankara canlı Mediko doktorları / NCC Mediko, yemekhane, otopark, derslik bulucu (`MM-25`, `TZ-11`) |
+| **Akademik & PDF** | Akademik takvim + birleşik ödev/sınav `.ics`, `catalog.metu.edu.tr`, OpenMETU tez arama, ODTÜ GPA/CGPA hesaplayıcı ve **Unslop minimal A4 PDF** şablonu |
+| **3 Dakikada Kurulum** | `uv run metu-mcp setup` + tek komutla otomatik istemci kurulumu (`uv run metu-mcp install cursor\|claude\|antigravity`) |
 
 > [!IMPORTANT]
 > **SAIS Güvenlik Duvarı (Salt-Okunur Garanti):** `metu-mcp` ODTÜ SAIS/OIBS tarafında **yalnızca okuma** yapar. **Kayıt dondurma, kayıt silme/iptal (`Program 269`), ders ekleme/bırakma/çekilme (`Program 60`), yatay geçiş/ÇAP/burs başvurusu veya kişisel bilgi değişikliği** kod seviyesindeki sabit güvenlik duvarı (`enforce_sais_firewall`) ile kalıcı olarak engellenmiştir. Bu işlemler herhangi bir prompt, komut veya parametreyle açılamaz; istek daha ağa çıkmadan durdurulur.
