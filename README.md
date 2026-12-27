@@ -8,6 +8,9 @@ ODTÜ Ankara ve Kuzey Kıbrıs (KKK / NCC) öğrencileri için yerel çalışan,
 
 [Tam çözünürlüklü tanıtım videosu (MP4)](docs/demo.mp4)
 
+> [!IMPORTANT]
+> **SAIS Güvenlik Duvarı (Salt-Okunur Garanti):** `metu-mcp` ODTÜ SAIS/OIBS tarafında **yalnızca okuma** yapar. **Kayıt dondurma, kayıt silme/iptal (`Program 269`), ders ekleme/bırakma/çekilme (`Program 60`), yatay geçiş/ÇAP/burs başvurusu veya kişisel bilgi değişikliği** kod seviyesindeki sabit güvenlik duvarı (`enforce_sais_firewall`) ile kalıcı olarak engellenmiştir. Bu işlemler herhangi bir prompt, komut veya parametreyle açılamaz; istek daha ağa çıkmadan durdurulur.
+
 Program yalnızca kendi bilgisayarında çalışır. Kullanıcı adın, şifren ve Moodle token'ın işletim sisteminin kasa sisteminde (Windows Credential Manager, macOS Keychain veya Secret Service) tutulur ve sadece `*.metu.edu.tr` adreslerine gider.
 
 ## Neler yapabilir?
@@ -128,7 +131,19 @@ SAIS araçları **kod seviyesinde sabit bir güvenlik duvarıyla (allowlist + de
 | `sais_security_policy` | SAIS güvenlik duvarının izinli ve kalıcı olarak engelli işlemler listesini gösterir |
 
 > [!CAUTION]
-> **SAIS Güvenlik Duvarı — Asla Yapılmayan Kritik İşlemler:** `metu-mcp` **asla** kayıt dondurma, kayıt silme/iptal (Program 269), ders ekleme/bırakma/çekilme (Program 60), yatay geçiş/ÇAP/burs başvurusu veya adres/danışman/kişisel bilgi değişikliği **yapmaz**. Bu işlemler kod seviyesinde kalıcı olarak engellenmiştir; herhangi bir prompt veya parametre ile açılamaz. Bu tür işlemler için doğrudan [student.metu.edu.tr](https://student.metu.edu.tr/) adresini kendin kullanmalısın.
+> **SAIS Güvenlik Duvarı — Asla Yapılmayan Kritik İşlemler:** `metu-mcp` **asla** kayıt dondurma, kayıt silme/iptal (Program 269), ders ekleme/bırakma/çekilme (Program 60), yatay geçiş/ÇAP/burs başvurusu veya adres/danışman/kişisel bilgi değişikliği **yapmaz**. Bu işlemler [`src/mcp_metu/sais_client.py`](src/mcp_metu/sais_client.py) içinde sabit bir izin listesi (**allowlist**) + yasak listesi (**denylist**) ile kalıcı olarak engellenmiştir ve [`tests/test_sais_client.py`](tests/test_sais_client.py) birim testleriyle doğrulanır. Herhangi bir prompt veya parametre ile devre dışı bırakılamaz.
+
+| Durum | SAIS İşlemi | Davranış |
+| :--- | :--- | :--- |
+| İzinli (Salt-Okunur) | Açılan dersler, şubeler, hocalar, saatler (`Program 64`) | Okur ve listeler |
+| İzinli (Salt-Okunur) | Öğrencinin MUST / Elective ders kategorileri (`Program 178`) | Okur ve listeler |
+| **Kalıcı Engelli** | **Kayıt dondurma** (Leave of absence / freeze) | İstek ağa çıkmadan `SaisFirewallError` ile durdurulur |
+| **Kalıcı Engelli** | **Kayıt silme / iptal** (`Program 269`) | İstek ağa çıkmadan `SaisFirewallError` ile durdurulur |
+| **Kalıcı Engelli** | **Ders ekleme, bırakma, dersten çekilme** (`Program 60`) | İstek ağa çıkmadan `SaisFirewallError` ile durdurulur |
+| **Kalıcı Engelli** | **Yatay geçiş, ÇAP/Yandal, burs, belge başvuruları** (`243, 247, 167, 92, 93, 205`) | İstek ağa çıkmadan `SaisFirewallError` ile durdurulur |
+| **Kalıcı Engelli** | **Adres, telefon, danışman veya kişisel bilgi değişikliği** (`19, 71`) | İstek ağa çıkmadan `SaisFirewallError` ile durdurulur |
+
+Bu kritik işlemler için doğrudan [student.metu.edu.tr](https://student.metu.edu.tr/) adresini kendin kullanmalısın.
 
 ### Çalışma kitabı şablonu (MCP Prompt ve Resource)
 
