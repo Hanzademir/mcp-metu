@@ -19,6 +19,7 @@ from mcp_metu.mail_client import MetuMailClient, MetuMailError, resolve_mail_foo
 from mcp_metu.moodle_client import ODTUClassClient, ODTUClassError
 from mcp_metu.profile import get_campus_profile as _load_campus_profile
 from mcp_metu.profile import resolve_campus, save_campus
+from mcp_metu.sais_client import MetuSaisClient, get_sais_security_policy
 from mcp_metu.state import diff_snapshots, load_snapshot, save_snapshot
 from mcp_metu.study_template import STUDY_WORKBOOK_STYLE_GUIDE, build_study_workbook_prompt
 
@@ -33,6 +34,11 @@ mcp = FastMCP(
         "is False, ask the student whether they attend Ankara or Kıbrıs (NCC) and persist their answer via "
         "`set_campus_profile()`. Unless the user explicitly asks about the other campus, always use their "
         "saved campus. Include the official source link and check timestamp from `_meta` in answers. "
+        "SAIS SECURITY FIREWALL: metu-mcp is strictly READ-ONLY for METU SAIS/OIBS. It CANNOT and WILL NEVER "
+        "perform registration cancellation (kayıt silme), leave of absence / registration freeze (kayıt dondurma), "
+        "course add/drop/withdraw, petition submission, or personal data edits. If asked for any of these "
+        "critical actions, refuse clearly, cite `sais_security_policy()`, and direct the student to "
+        "https://student.metu.edu.tr/. "
         "Whenever the user asks to generate course study guides, exam prep sheets, or problem workbooks, "
         "read the `metu://templates/study-workbook-style` resource (or use the `course_study_workbook` "
         "prompt) and follow its unslopped A4 workbook layout strictly."
@@ -46,6 +52,21 @@ _cafeteria_client: CafeteriaClient | None = None
 _cet_client: MetuCetClient | None = None
 _campus_life_client: CampusLifeClient | None = None
 _catalog_client: CourseCatalogClient | None = None
+_sais_client: MetuSaisClient | None = None
+
+
+def get_sais_client() -> MetuSaisClient:
+    """Return a lazily initialized shared read-only MetuSaisClient instance."""
+    global _sais_client
+    if _sais_client is None:
+        _sais_client = MetuSaisClient()
+    return _sais_client
+
+
+def set_sais_client(client: MetuSaisClient | None) -> None:
+    """Override the shared MetuSaisClient (used in tests)."""
+    global _sais_client
+    _sais_client = client
 
 
 def get_campus_life_client() -> CampusLifeClient:
@@ -798,6 +819,70 @@ def lookup_course_catalog(
     Works for both Ankara (e.g. 'CENG 213', 'MATH 219') and NCC ('CNG 223', 'EEE 281', 'MAT 219') courses.
     """
     return get_catalog_client().lookup_course(course_code, campus=campus)
+
+
+@mcp.tool()
+def sais_security_policy() -> dict[str, Any]:
+    """Show the hard-coded read-only SAIS Security Firewall policy (allowed vs permanently blocked critical actions)."""
+    return get_sais_security_policy()
+
+
+@mcp.tool()
+def sais_list_departments(
+    campus: str | None = None,
+    query: str | None = None,
+) -> dict[str, Any]:
+    """Read-only: List METU SAIS departments and active semesters (Program 64) for Ankara or NCC."""
+    return get_sais_client().list_departments_and_semesters(campus=campus, query=query)
+
+
+@mcp.tool()
+def sais_list_offered_courses(
+    department: str,
+    semester: str | None = None,
+    query: str | None = None,
+    campus: str | None = None,
+) -> dict[str, Any]:
+    """Read-only: List courses offered by a department in a semester via METU SAIS Program 64.
+
+    Args:
+        department: 3-digit department code (e.g. '355' for NCC CNG, '571' for Ankara CENG) or prefix/name.
+        semester: Optional semester code like '20261' (2026-2027 Fall). Defaults to latest semester.
+        query: Optional keyword filter on course name or code.
+        campus: Optional override ('ankara' or 'ncc'). Defaults to saved campus.
+    """
+    return get_sais_client().list_offered_courses(
+        department,
+        semester=semester,
+        query=query,
+        campus=campus,
+    )
+
+
+@mcp.tool()
+def sais_get_course_sections(
+    course_code: str,
+    semester: str | None = None,
+    campus: str | None = None,
+) -> dict[str, Any]:
+    """Read-only: Get sections, instructors, days, hours, and classrooms for a course via METU SAIS Program 64."""
+    return get_sais_client().get_course_sections(
+        course_code,
+        semester=semester,
+        campus=campus,
+    )
+
+
+@mcp.tool()
+def sais_get_course_categories(
+    program_type: str = "MAJOR",
+    category: str = "MUST COURSE",
+) -> dict[str, Any]:
+    """Read-only: View the authenticated student's SAIS course categories (Program 178: MUST, Technical/Non-Technical/Free Elective)."""
+    return get_sais_client().get_student_course_categories(
+        program_type=program_type,
+        category=category,
+    )
 
 
 @mcp.tool()

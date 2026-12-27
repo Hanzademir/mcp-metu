@@ -115,79 +115,93 @@ Kıbrıs Kampüsü için `cet.ncc.metu.edu.tr` sistemine ODTÜ CAS üzerinden gi
 | `cet_get_my_exams` | ODTÜClass'taki kayıtlı derslerini otomatik eşleştirip sadece kendi sınav tarihlerini ve dersliklerini getirir |
 | `cet_get_student_schedule` | CET üzerindeki kişisel haftalık ders programını getirir |
 
+### ODTÜ SAIS / OIBS (Salt-Okunur + Güvenlik Duvarı)
+
+SAIS araçları **kod seviyesinde sabit bir güvenlik duvarıyla (allowlist + denylist)** yalnızca güvenli okuma ekranlarına bağlanır:
+
+| Araç | Açıklama |
+| :--- | :--- |
+| `sais_list_departments` | Aktif kampüsündeki (Ankara veya NCC) tüm bölümleri ve dönem kodlarını listeler (Program 64) |
+| `sais_list_offered_courses` | Seçilen bölüm ve dönemde açılan tüm dersleri kredi ve AKTS bilgileriyle listeler (Program 64) |
+| `sais_get_course_sections` | Bir dersin tüm şubelerini, hocalarını, gün/saatlerini ve dersliklerini getirir (Program 64) |
+| `sais_get_course_categories` | Kendi ODTÜ hesabınla MUST, Technical Elective, Non-Technical Elective ve Free Elective ders kategorilerini görüntüler (Program 178) |
+| `sais_security_policy` | SAIS güvenlik duvarının izinli ve kalıcı olarak engelli işlemler listesini gösterir |
+
+> [!CAUTION]
+> **SAIS Güvenlik Duvarı — Asla Yapılmayan Kritik İşlemler:** `metu-mcp` **asla** kayıt dondurma, kayıt silme/iptal (Program 269), ders ekleme/bırakma/çekilme (Program 60), yatay geçiş/ÇAP/burs başvurusu veya adres/danışman/kişisel bilgi değişikliği **yapmaz**. Bu işlemler kod seviyesinde kalıcı olarak engellenmiştir; herhangi bir prompt veya parametre ile açılamaz. Bu tür işlemler için doğrudan [student.metu.edu.tr](https://student.metu.edu.tr/) adresini kendin kullanmalısın.
+
 ### Çalışma kitabı şablonu (MCP Prompt ve Resource)
 
 Ders notlarından ve önerilen sorulardan A4 baskıya/tablete uygun çalışma kitabı üretmek için sunucuda yerleşik `course_study_workbook` prompt'u, `metu://templates/study-workbook-style` kaynağı ve [`skills/metu-study-guide/SKILL.md`](skills/metu-study-guide/SKILL.md) skill dosyası bulunur. İlk sayfada sıfırdan konu özeti kartları (`BÖLÜM 0`), sonraki sayfalarda sayfa başına 6 karışık soru, ipucu bandı, çözüm alanı ve sayfa altı cevap anahtarı düzenini uygular.
 
-## Kurulum (adım adım)
+## Kurulum (3 dakikada, sıfırdan)
 
-Önce bilgisayarında Python 3.11+ ve [`uv`](https://docs.astral.sh/uv/) kurulu olmalı. Windows kullanıyorsan PowerShell'de `winget install astral-sh.uv` komutuyla `uv` kurabilirsin.
+Daha önce hiç terminal kullanmadıysan bile aşağıdaki 4 adımı sırayla kopyala-yapıştır yapman yeterli.
 
-1. Terminali (Windows'ta PowerShell, macOS/Linux'ta Terminal) aç ve projeyi indir:
+### Adım 1: Gerekli tek aracı (`uv`) kur
+- **Windows:** Başlat menüsüne **PowerShell** yazıp aç, şu komutu yapıştırıp Enter'a bas (sonra pencereyi kapatıp tekrar aç):
+  ```powershell
+  winget install astral-sh.uv
+  ```
+- **macOS / Linux:** Terminal'i aç, şu komutu yapıştırıp Enter'a bas:
+  ```bash
+  curl -LsSf https://astral.sh/uv/install.sh | sh
+  ```
 
+### Adım 2: Projeyi indir ve hazırla
+PowerShell / Terminal'e sırayla yapıştır:
 ```bash
 git clone https://github.com/Hanzademir/mcp-metu.git
 cd mcp-metu
 uv sync
 ```
 
-2. ODTÜ hesabını bağlamak ve kampüsünü seçmek için kurulum sihirbazını çalıştır:
-
+### Adım 3: ODTÜ hesabını ve kampüsünü bağla
 ```bash
 uv run metu-mcp setup
 ```
+Ekranda sırayla **4 basit soru** gelecek:
+1. `ODTUClass URL [...]`: Hiçbir şey yazma, direkt **Enter**'a bas.
+2. `ODTÜ kullanıcı adı`: `e` ile başlayan kullanıcı kodunu yaz (ör. `e123456`) ve **Enter**'a bas.
+3. `ODTÜ şifresi (görünmez)`: Şifreni yaz ve **Enter**'a bas *(yazarken ekranda yıldız bile görünmez, bu normaldir)*.
+4. `Hangi ODTÜ kampüsünde okuyorsunuz?`: Ankara için **`1`**, Kuzey Kıbrıs (KKK / NCC) için **`2`** yazıp **Enter**'a bas.
 
-Ekranda sırayla dört soru çıkacak:
+`Bağlantı başarılı!` yazısını gördün mü? Tamamdır! Bu tek kurulum ODTÜClass, ODTÜ Mail, NCC CET ve SAIS (okuma) için yeterlidir.
 
-1. `ODTUClass URL [https://odtuclass2026f.metu.edu.tr]:` çıktığında hiçbir şey yazmadan direkt Enter'a bas. (Farklı bir dönem adresi kullanıyorsan onu yazabilirsin.)
-2. `ODTÜ kullanıcı adı (örn. e123456):` çıktığında `e` ile başlayan kullanıcı kodunu yazıp Enter'a bas (`@metu.edu.tr` eklesen de sorun olmaz, program kendisi temizler).
-3. `ODTÜ şifresi (görünmez):` çıktığında şifreni yazıp Enter'a bas. Yazarken ekranda yıldız (`*`) bile görünmez ve imleç oynamaz; bu normaldir, şifren yine de okunuyor.
-4. `Hangi ODTÜ kampüsünde okuyorsunuz?` çıktığında Ankara için `1`, Kuzey Kıbrıs Kampüsü (KKK / NCC) için `2` yazıp Enter'a bas. Aksi belirtilmedikçe tüm araçlar seçtiğin kampüse göre çalışır (sonradan `uv run metu-mcp campus ankara` veya `uv run metu-mcp campus ncc` ile değiştirebilirsin).
-
-`Bağlantı başarılı!` mesajını gördüğünde kurulum tamamlanmış olur. Bu tek kurulum hem ODTÜClass hem ODTÜ Mail hem de NCC CET için geçerlidir.
-
-3. Her şeyin çalıştığını istediğin zaman test edebilir, dilersen kayıtlı tüm bilgileri tek komutla silebilirsin:
-
+### Adım 4: Yapay zekana bağla (Cursor / Claude / Antigravity)
+Kullandığın programa göre şu komutlardan **birini** çalıştır:
 ```bash
-uv run mcp-metu doctor
-uv run mcp-metu logout
+uv run metu-mcp config cursor
+uv run metu-mcp config claude
+uv run metu-mcp config antigravity
 ```
+Ekranda çıkan JSON bloğunu hemen üstünde yazan ayar dosyasına yapıştır ve uygulamanı yeniden başlat. Hepsi bu kadar!
 
-Dönem değiştiğinde `METU_ODTUCLASS_URL` ortam değişkenini (örneğin `https://odtuclass2027s.metu.edu.tr`) güncelleyebilir ya da `uv run mcp-metu setup` komutunu yeniden çalıştırabilirsin.
+**Faydalı kısa komutlar:**
+```bash
+uv run metu-mcp doctor          # Her şey çalışıyor mu kontrol et
+uv run metu-mcp campus ankara   # Kampüsü Ankara yap
+uv run metu-mcp campus ncc      # Kampüsü Kıbrıs (NCC) yap
+uv run metu-mcp logout          # Kayıtlı tüm şifre/tokenları sil
+```
 
 ## Güvenlik ve gizlilik
 
-ODTÜ şifresini bir programa girerken tereddüt etmek çok normal. `mcp-metu` şu sınırlarla çalışır:
+ODTÜ şifresini bir programa girerken tereddüt etmek çok normal. `metu-mcp` şu sınırlarla çalışır:
 
-Arada bize veya üçüncü bir tarafa ait sunucu yoktur. Program yalnızca senin bilgisayarında çalışır.
-
-Kullanıcı adın, şifren ve Moodle token'ın düz metin bir dosyaya yazılmaz; işletim sisteminin kendi şifre kasasında (Windows Credential Manager, macOS Keychain veya Linux Secret Service) saklanır.
-
-Kod seviyesinde alan adı kilidi vardır (`http_security.py` ve `mail_client.py`). Şifren ve token'ın sadece `*.metu.edu.tr` adreslerine ve yalnızca HTTPS/SSL üzerinden gider; başka bir adrese istek atılmaya çalışılırsa işlem hata verip durur.
-
-Kullandığın yapay zeka (Claude, Cursor veya Antigravity) şifreni ya da token'ını görmez. Asistan sadece araçları çağırır; giriş ve API isteklerini yerel sunucu kendi içinde yapar.
-
-Hesabında değişiklik yapan hiçbir araç (ödev yükleme, forum cevabı, mail gönderme) kendiliğinden çalışmaz. İlk çağrıda sadece ne yapacağını gösteren bir önizleme döner; sen onay vermeden işlem yapılmaz. Yazma yetkilerini tamamen kapatmak istersen `MCP_METU_ODTUCLASS_WRITES=0` ve `MCP_METU_MAIL_WRITES=0` ayarlayabilirsin.
-
-Tüm kod açık kaynaklıdır ve bu depoda durur. İstediğin an `uv run mcp-metu logout` çalıştırıp kayıtlı tüm bilgileri kasadan silebilirsin.
+- **Arada sunucu yok:** Program yalnızca senin bilgisayarında çalışır; bize veya 3. bir tarafa veri gitmez.
+- **Şifre kasada saklanır:** Kullanıcı adın, şifren ve token'ın düz metin dosyaya yazılmaz; işletim sisteminin kasa sisteminde (Windows Credential Manager, macOS Keychain, Linux Secret Service) tutulur.
+- **Alan adı kilidi:** Şifren ve token'ın yalnızca `*.metu.edu.tr` adreslerine ve sadece HTTPS/SSL üzerinden gider (`http_security.py`).
+- **Yapay zeka şifreni görmez:** Claude, Cursor veya Antigravity şifreni okumaz; sadece araçları çağırır.
+- **SAIS Güvenlik Duvarı:** SAIS tarafı tamamen salt-okunurdur. Kayıt silme, kayıt dondurma, ders ekle-sil/çekilme veya başvuru gönderme kod seviyesinde kalıcı olarak engellidir.
+- **Onaylı yazma:** ODTÜClass ödev yükleme, forum cevabı ve mail gönderme araçları önce önizleme gösterir; sen onaylamadan işlem yapılmaz (`MCP_METU_ODTUCLASS_WRITES=0` ve `MCP_METU_MAIL_WRITES=0` ile tamamen kapatılabilir).
+- **Tek komutla çıkış:** İstediğin an `uv run metu-mcp logout` çalıştırıp her şeyi kasadan silebilirsin.
 
 ## Yasal uyarı ve sorumluluk reddi
 
 Bu yazılım ODTÜ veya ODTÜ BİDB tarafından geliştirilmemiş, onaylanmamış veya desteklenmemiştir. "ODTÜ" ve "METU" adları Orta Doğu Teknik Üniversitesi'nin tescilli markalarıdır ve burada yalnızca uyumluluk belirtmek amacıyla kullanılır.
 
 Yazılım merkezi bir sunucu kullanmaz, kişisel veri toplamaz veya saklamaz. Ancak araçların okuduğu ders ve e-posta içerikleri, kullandığın yapay zeka sağlayıcısına (Anthropic, OpenAI, Google vb.) kendi sohbetin üzerinden iletilir. ODTÜ BİDB Bilişim Kaynakları Kullanım Politikası'na uymak, telifli ders materyallerini yeniden paylaşmamak ve yazılımı kullanmak tamamen kullanıcının kendi sorumluluğundadır. Proje [MIT Lisansı](LICENSE) ile "olduğu gibi" (AS IS) sunulur.
-
-## İstemci ayarları
-
-Kendi bilgisayarındaki tam yolu içeren hazır JSON çıktısını almak için:
-
-```bash
-uv run mcp-metu config cursor
-uv run mcp-metu config claude
-uv run mcp-metu config antigravity
-```
-
-Her istemci için şablon dosyalar [`examples/`](examples/) klasöründe duruyor. Cursor için `.cursor/mcp.json` veya `~/.cursor/mcp.json`, Claude Desktop için `claude_desktop_config.json` (Claude Code'da `claude mcp add mcp-metu -- uv --directory <REPO_PATH> run mcp-metu serve`), Antigravity için `~/.gemini/antigravity/mcp_config.json` dosyasına ekleyebilirsin.
 
 ## Geliştirme
 
