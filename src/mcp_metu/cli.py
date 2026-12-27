@@ -5,8 +5,11 @@ from __future__ import annotations
 import argparse
 import getpass
 import json
+import os
 import shutil
 import sys
+from datetime import datetime
+from pathlib import Path
 
 from mcp_metu import __version__
 from mcp_metu.config import DEFAULT_ODTUCLASS_URL, get_settings
@@ -161,6 +164,71 @@ def _resolve_command_entry() -> dict[str, object]:
     return {"command": "uv", "args": ["run", "metu-mcp", "serve"]}
 
 
+def _client_config_path(client_name: str) -> Path:
+    """Resolve the default MCP config file path for Cursor, Claude Desktop, or Antigravity."""
+    home = Path.home()
+    if client_name == "cursor":
+        return home / ".cursor" / "mcp.json"
+    if client_name == "antigravity":
+        return home / ".gemini" / "antigravity" / "mcp_config.json"
+    if client_name == "claude":
+        if sys.platform == "win32":
+            appdata = Path(os.environ.get("APPDATA") or (home / "AppData" / "Roaming"))
+            return appdata / "Claude" / "claude_desktop_config.json"
+        if sys.platform == "darwin":
+            return (
+                home / "Library" / "Application Support" / "Claude" / "claude_desktop_config.json"
+            )
+        return home / ".config" / "Claude" / "claude_desktop_config.json"
+    raise ValueError(f"Unsupported client: {client_name}")
+
+
+def install_client_config(
+    client_name: str,
+    *,
+    config_path_override: Path | None = None,
+) -> dict[str, str]:
+    """Automatically merge metu-mcp into Cursor, Claude Desktop, or Antigravity config (with backup)."""
+    target = config_path_override or _client_config_path(client_name)
+    target.parent.mkdir(parents=True, exist_ok=True)
+
+    backup_path = ""
+    data: dict[str, object] = {}
+    if target.exists():
+        raw = target.read_text(encoding="utf-8").strip()
+        if raw:
+            loaded = json.loads(raw)
+            if isinstance(loaded, dict):
+                data = loaded
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        bak = target.with_name(f"{target.name}.{stamp}.bak")
+        shutil.copy2(target, bak)
+        backup_path = str(bak)
+
+    servers = data.get("mcpServers")
+    if not isinstance(servers, dict):
+        servers = {}
+        data["mcpServers"] = servers
+    servers["metu-mcp"] = _resolve_command_entry()
+
+    target.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return {"client": client_name, "config_path": str(target), "backup_path": backup_path}
+
+
+def _cmd_install(client_name: str) -> int:
+    try:
+        res = install_client_config(client_name)
+    except Exception as exc:
+        print(f"Kurulum hatası ({client_name}): {exc}", file=sys.stderr)
+        return 1
+    print(f"metu-mcp, {client_name} yapılandırmasına otomatik eklendi!")
+    print(f"  Dosya : {res['config_path']}")
+    if res["backup_path"]:
+        print(f"  Yedek : {res['backup_path']}")
+    print("Değişikliklerin etkinleşmesi için uygulamanızı yeniden başlatın.")
+    return 0
+
+
 def _cmd_config(client_name: str) -> int:
     entry = _resolve_command_entry()
     payload = {"mcpServers": {"metu-mcp": entry}}
@@ -207,6 +275,16 @@ def main(argv: list[str] | None = None) -> None:
         help="Hedef istemci",
     )
 
+    inst_parser = sub.add_parser(
+        "install",
+        help="Cursor, Claude Desktop veya Antigravity ayar dosyasına metu-mcp'yi otomatik ekle",
+    )
+    inst_parser.add_argument(
+        "client",
+        choices=["cursor", "claude", "antigravity"],
+        help="Hedef istemci",
+    )
+
     args = parser.parse_args(argv)
     cmd = args.command or "serve"
 
@@ -223,3 +301,5 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(_cmd_logout())
     if cmd == "config":
         raise SystemExit(_cmd_config(args.client))
+    if cmd == "install":
+        raise SystemExit(_cmd_install(args.client))

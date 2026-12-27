@@ -12,11 +12,14 @@ from mcp_metu.academic_calendar import AcademicCalendarClient, export_events_to_
 from mcp_metu.academics import CourseCatalogClient, calculate_metu_gpa
 from mcp_metu.cafeteria import CafeteriaClient
 from mcp_metu.campus_life import CampusLifeClient
+from mcp_metu.campus_map import find_campus_location as _find_campus_location
 from mcp_metu.cet_client import MetuCetClient, extract_course_codes
 from mcp_metu.config import get_settings
 from mcp_metu.file_reader import extract_text_from_file
+from mcp_metu.library import MetuLibraryClient
 from mcp_metu.mail_client import MetuMailClient, MetuMailError, resolve_mail_footer
 from mcp_metu.moodle_client import ODTUClassClient, ODTUClassError
+from mcp_metu.planner import build_deadlines_ics, plan_schedule_from_sais
 from mcp_metu.profile import get_campus_profile as _load_campus_profile
 from mcp_metu.profile import resolve_campus, save_campus
 from mcp_metu.sais_client import MetuSaisClient, get_sais_security_policy
@@ -53,6 +56,21 @@ _cet_client: MetuCetClient | None = None
 _campus_life_client: CampusLifeClient | None = None
 _catalog_client: CourseCatalogClient | None = None
 _sais_client: MetuSaisClient | None = None
+_library_client: MetuLibraryClient | None = None
+
+
+def get_library_client() -> MetuLibraryClient:
+    """Return a lazily initialized shared MetuLibraryClient instance."""
+    global _library_client
+    if _library_client is None:
+        _library_client = MetuLibraryClient()
+    return _library_client
+
+
+def set_library_client(client: MetuLibraryClient | None) -> None:
+    """Override the shared MetuLibraryClient (used in tests)."""
+    global _library_client
+    _library_client = client
 
 
 def get_sais_client() -> MetuSaisClient:
@@ -883,6 +901,109 @@ def sais_get_course_categories(
         program_type=program_type,
         category=category,
     )
+
+
+@mcp.tool()
+def plan_conflict_free_schedule(
+    course_codes: list[str],
+    semester: str | None = None,
+    campus: str | None = None,
+    free_days: list[str] | None = None,
+    earliest_start: str | None = None,
+    latest_end: str | None = None,
+    max_results: int = 10,
+) -> dict[str, Any]:
+    """Compute conflict-free weekly section combinations from live SAIS Program 64 data.
+
+    Args:
+        course_codes: Courses to schedule together (e.g. `["CNG 223", "EEE 281", "MAT 219"]`).
+        semester: Optional SAIS semester code (e.g. `'20261'`). Defaults to latest semester.
+        campus: Optional override (`'ankara'` or `'ncc'`). Defaults to saved campus.
+        free_days: Optional list of days to keep completely free (e.g. `["Friday"]` or `["Cuma"]`).
+        earliest_start: Optional earliest allowed class start time in HH:MM (e.g. `"09:40"`).
+        latest_end: Optional latest allowed class end time in HH:MM (e.g. `"17:30"`).
+        max_results: Maximum number of schedule options to return (1..25).
+    """
+    return plan_schedule_from_sais(
+        course_codes,
+        sais_client=get_sais_client(),
+        semester=semester,
+        campus=campus,
+        free_days=free_days,
+        earliest_start=earliest_start,
+        latest_end=latest_end,
+        max_results=max_results,
+    )
+
+
+@mcp.tool()
+def export_deadlines_and_exams_ics(
+    include_assignments: bool = True,
+    include_quizzes: bool = True,
+    include_cet_exams: bool = True,
+    output_path: str | None = None,
+) -> dict[str, Any]:
+    """Export upcoming ODTUClass assignments, quizzes, and (for NCC) CET exams into a single .ics calendar file."""
+    client = get_client()
+    assignments = client.get_assignments() if include_assignments else []
+    quizzes = client.get_quizzes() if include_quizzes else []
+    exams: list[dict[str, Any]] = []
+    if include_cet_exams and resolve_campus() == "ncc":
+        try:
+            courses = client.get_courses()
+            codes = extract_course_codes(courses)
+            exams = get_cet_client().get_exam_schedule(
+                exam_type="all", course_codes=codes, upcoming_only=True
+            )
+        except Exception:
+            exams = []
+
+    ics_text, event_count = build_deadlines_ics(
+        assignments=assignments,
+        quizzes=quizzes,
+        exams=exams,
+    )
+    target = (
+        Path(output_path).expanduser()
+        if output_path
+        else (get_settings().downloads_dir / "metu_deadlines_and_exams.ics")
+    )
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(ics_text, encoding="utf-8")
+    return {
+        "event_count": event_count,
+        "saved_path": str(target),
+        "included": {
+            "assignments": len(assignments),
+            "quizzes": len(quizzes),
+            "cet_exams": len(exams),
+        },
+    }
+
+
+@mcp.tool()
+def search_openmetu_theses(query: str, limit: int = 10) -> dict[str, Any]:
+    """Search METU theses, term projects, and research articles on open.metu.edu.tr."""
+    return get_library_client().search_openmetu(query, limit=limit)
+
+
+@mcp.tool()
+def search_library_catalog(
+    query: str,
+    campus: str | None = None,
+    limit: int = 10,
+) -> dict[str, Any]:
+    """Search METU Koha Library Catalog (Ankara & NCC holdings) on librarycatalog.metu.edu.tr."""
+    return get_library_client().search_library_catalog(query, campus=campus, limit=limit)
+
+
+@mcp.tool()
+def find_campus_location(
+    query: str,
+    campus: str | None = None,
+) -> dict[str, Any]:
+    """Find an Ankara or NCC classroom code (e.g. 'MM-25', 'TZ-11', 'SFL 104') or building with ring route tips."""
+    return _find_campus_location(query, campus=campus)
 
 
 @mcp.tool()

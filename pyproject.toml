@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "metu-mcp"
-version = "0.2.0"
+version = "0.3.0"
 description = "metu-mcp: ODTÜ Ankara ve Kuzey Kıbrıs (NCC) kampüsleri için MCP sunucusu (ODTUClass, Mail, CET, Takvim, Yemekhane, Ring, Mediko, Katalog, GPA)."
 readme = "README.md"
 requires-python = ">=3.11"

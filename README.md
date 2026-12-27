@@ -1,6 +1,8 @@
 # metu-mcp
 
-ODTÜ Ankara ve Kuzey Kıbrıs (KKK / NCC) öğrencileri için yerel çalışan, resmi olmayan bir Model Context Protocol (MCP) sunucusu. ODTÜClass derslerini, ödevlerini, notlarını, duyurularını, ODTÜ e-postalarını, CET sınav takvimini, akademik takvimi (`.ics` dahil), yemekhaneyi, canlı ringleri, Mediko doktor durumunu, otopark kurallarını, ders kataloğunu ve yönetmeliğe uygun GPA hesabını Cursor, Claude (Desktop veya Code) ve Antigravity üzerinden doğrudan kullanabilirsin.
+[English README](README.en.md)
+
+ODTÜ Ankara ve Kuzey Kıbrıs (KKK / NCC) öğrencileri için yerel çalışan, resmi olmayan bir Model Context Protocol (MCP) sunucusu. ODTÜClass derslerini, ödevlerini, notlarını, duyurularını, ODTÜ e-postalarını, CET sınav takvimini, salt-okunur SAIS şube/program planlayıcıyı, akademik takvimi (`.ics` dahil), yemekhaneyi, canlı ringleri, Mediko doktor durumunu, otopark kurallarını, derslik/bina bulucuyu, OpenMETU tez aramasını, ders kataloğunu ve yönetmeliğe uygun GPA hesabını Cursor, Claude (Desktop veya Code) ve Antigravity üzerinden doğrudan kullanabilirsin.
 
 > Bu proje Orta Doğu Teknik Üniversitesi (ODTÜ / METU) veya ODTÜ Bilgi İşlem Daire Başkanlığı (BİDB) ile ilişkili değildir. Bağımsız, açık kaynaklı bir öğrenci projesidir. Kamuya açık sayfalardan gelen her yanıtta resmi kaynak bağlantısı ve son kontrol saati yer alır; kritik tarih ve kuralları mutlaka resmi bağlantıdan teyit et.
 
@@ -145,6 +147,16 @@ SAIS araçları **kod seviyesinde sabit bir güvenlik duvarıyla (allowlist + de
 
 Bu kritik işlemler için doğrudan [student.metu.edu.tr](https://student.metu.edu.tr/) adresini kendin kullanmalısın.
 
+### Ders programı planlayıcı, Kütüphane, OpenMETU ve Derslik Bulucu
+
+| Araç | Açıklama |
+| :--- | :--- |
+| `plan_conflict_free_schedule` | SAIS Program 64 şubelerinden *"Cuma boş olsun, 09:40 öncesi ders olmasın"* kurallarıyla çakışmasız ders programı kombinasyonları çıkarır |
+| `export_deadlines_and_exams_ics` | ODTÜClass ödev/quiz tarihleri + NCC CET sınavlarını tek `.ics` dosyasına döküp Google/Apple Takvim'e aktarır |
+| `search_openmetu_theses` | `open.metu.edu.tr` üzerinde ODTÜ tezleri, dönem projeleri ve makaleleri arar |
+| `search_library_catalog` | `librarycatalog.metu.edu.tr` (Koha OPAC) üzerinde Ankara ve NCC kütüphane kitaplarını sorgular |
+| `find_campus_location` | Ankara (`MM-25`, `BMB-1`, `U3`, `EA-102`) ve Kıbrıs (`TZ-11`, `SZ-20`, `SFL-104`, `R-105`) derslik kodu & bina konumunu ring önerisiyle bulur |
+
 ### Çalışma kitabı & PDF tasarım ilkeleri (Unslop / Minimal)
 
 Ders notlarından ve önerilen sorulardan A4 baskıya ve tablete uygun çalışma PDF'leri üretmek için sunucuda yerleşik `course_study_workbook` prompt'u, `metu://templates/study-workbook-style` kaynağı ve [`skills/metu-study-guide/SKILL.md`](skills/metu-study-guide/SKILL.md) skill dosyası bulunur. Üretilen tüm PDF'ler şu tasarım ilkelerine bağlı kalır:
@@ -189,14 +201,14 @@ Ekranda sırayla **4 basit soru** gelecek:
 
 `Bağlantı başarılı!` yazısını gördün mü? Tamamdır! Bu tek kurulum ODTÜClass, ODTÜ Mail, NCC CET ve SAIS (okuma) için yeterlidir.
 
-### Adım 4: Yapay zekana bağla (Cursor / Claude / Antigravity)
-Kullandığın programa göre şu komutlardan **birini** çalıştır:
+### Adım 4: Yapay zekana tek komutla bağla (Cursor / Claude / Antigravity)
+Kullandığın programa göre şu komutlardan **birini** çalıştır — mevcut ayar dosyanın yedeğini alıp `metu-mcp`'yi otomatik ekler:
 ```bash
-uv run metu-mcp config cursor
-uv run metu-mcp config claude
-uv run metu-mcp config antigravity
+uv run metu-mcp install cursor
+uv run metu-mcp install claude
+uv run metu-mcp install antigravity
 ```
-Ekranda çıkan JSON bloğunu hemen üstünde yazan ayar dosyasına yapıştır ve uygulamanı yeniden başlat. Hepsi bu kadar!
+Uygulamanı yeniden başlat. Hepsi bu kadar! *(İstersen `uv run metu-mcp config <istemci>` ile ham JSON çıktısını da görebilirsin.)*
 
 **Faydalı kısa komutlar:**
 ```bash
