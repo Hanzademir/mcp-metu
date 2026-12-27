@@ -2,13 +2,15 @@
 
 <p>
   <img alt="Version" src="https://img.shields.io/badge/version-0.7.0-111827">
-  <img alt="Campuses" src="https://img.shields.io/badge/kamp%C3%BCs-Ankara%20%26%20K%C4%B1br%C4%B1s%20(NCC)-A3162D">
-  <img alt="SAIS Firewall" src="https://img.shields.io/badge/SAIS-Salt--Okunur%20G%C3%BCvenlik%20Duvar%C4%B1-16a34a">
+  <img alt="Campuses" src="https://img.shields.io/badge/campus-Ankara%20%26%20NCC%20(Cyprus)-A3162D">
+  <img alt="SAIS Firewall" src="https://img.shields.io/badge/SAIS-Read--Only%20Firewall-16a34a">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-2563eb">
-  <a href="README.en.md"><img alt="English README" src="https://img.shields.io/badge/docs-English-475569"></a>
+  <a href="README.en.md"><img alt="Full English README" src="https://img.shields.io/badge/README-English-0f172a"></a>
 </p>
 
-ODTÜ Ankara ve Kuzey Kıbrıs (KKK / NCC) öğrencileri için yerel çalışan, resmi olmayan bir Model Context Protocol (MCP) sunucusu. ODTÜClass derslerini, ödevlerini, notlarını, duyurularını, ODTÜ e-postalarını, CET sınav takvimini, salt-okunur SAIS şube/program planlayıcıyı, akademik takvimi (`.ics` dahil), yemekhaneyi, canlı ringleri, Mediko doktor durumunu, otopark kurallarını, derslik/bina bulucuyu, OpenMETU tez aramasını, ders kataloğunu ve yönetmeliğe uygun GPA hesabını Cursor, Claude (Desktop veya Code) ve Antigravity üzerinden doğrudan kullanabilirsin.
+**Türkçe:** ODTÜ Ankara ve Kuzey Kıbrıs (KKK / NCC) öğrencileri ile akademisyenleri için yerel çalışan, resmi olmayan bir Model Context Protocol (MCP) sunucusu. ODTÜClass, ODTÜ Mail, NCC CET, NCC Intranet, salt-okunur SAIS + çakışmasız ders programı planlayıcı, akademik takvim (`.ics`), canlı ringler, Mediko, yemekhane, otopark, derslik bulucu, katalog/müfredat/önkoşul ağacı, OpenMETU tez araması + atıf üretici ve ODTÜ GPA hesaplayıcıyı Cursor, Claude, Antigravity ve Cherry Studio'da doğrudan kullanabilirsin.
+
+**English:** An unofficial, 100% local Model Context Protocol (MCP) server for **METU (ODTÜ) Ankara & Northern Cyprus Campus (NCC)** students and faculty. Connect Cursor, Claude (Desktop/Code), Antigravity, or Cherry Studio to ODTUClass, METU Mail, NCC CET exams, NCC Intranet, read-only SAIS course sections & conflict-free schedule planner, academic calendars (`.ics`), live Ankara GPS ring buses / NCC shuttles, Mediko doctors, dining, parking rules, classroom finder, 8-semester curricula, prerequisite trees, OpenMETU theses (with abstracts, PDFs & APA/IEEE/BibTeX citations), and a regulation-compliant METU GPA calculator. *(See the full [English README](README.en.md) for complete setup and tool docs.)*
 
 > Bu proje Orta Doğu Teknik Üniversitesi (ODTÜ / METU) veya ODTÜ Bilgi İşlem Daire Başkanlığı (BİDB) ile ilişkili değildir. Bağımsız, açık kaynaklı bir öğrenci projesidir. Kamuya açık sayfalardan gelen her yanıtta resmi kaynak bağlantısı ve son kontrol saati yer alır; kritik tarih ve kuralları mutlaka resmi bağlantıdan teyit et.
 
