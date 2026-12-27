@@ -145,9 +145,15 @@ SAIS araçları **kod seviyesinde sabit bir güvenlik duvarıyla (allowlist + de
 
 Bu kritik işlemler için doğrudan [student.metu.edu.tr](https://student.metu.edu.tr/) adresini kendin kullanmalısın.
 
-### Çalışma kitabı şablonu (MCP Prompt ve Resource)
+### Çalışma kitabı & PDF tasarım ilkeleri (Unslop / Minimal)
 
-Ders notlarından ve önerilen sorulardan A4 baskıya/tablete uygun çalışma kitabı üretmek için sunucuda yerleşik `course_study_workbook` prompt'u, `metu://templates/study-workbook-style` kaynağı ve [`skills/metu-study-guide/SKILL.md`](skills/metu-study-guide/SKILL.md) skill dosyası bulunur. İlk sayfada sıfırdan konu özeti kartları (`BÖLÜM 0`), sonraki sayfalarda sayfa başına 6 karışık soru, ipucu bandı, çözüm alanı ve sayfa altı cevap anahtarı düzenini uygular.
+Ders notlarından ve önerilen sorulardan A4 baskıya ve tablete uygun çalışma PDF'leri üretmek için sunucuda yerleşik `course_study_workbook` prompt'u, `metu://templates/study-workbook-style` kaynağı ve [`skills/metu-study-guide/SKILL.md`](skills/metu-study-guide/SKILL.md) skill dosyası bulunur. Üretilen tüm PDF'ler şu tasarım ilkelerine bağlı kalır:
+
+- **Unslop ve minimal görsel dil:** Temiz beyaz kağıt zemini, ince nötr çerçeveler (`1px` hairline), tek vurgu rengi, dengeli boşluklar ve hizalı sayılar (`tabular-nums`). Mor gradyanlar, neon/glow gölgeler, dekoratif şekiller, emoji başlıkları ve yapay zeka şablon süslemeleri kullanılmaz.
+- **Baskı ve el yazısı odaklı A4 düzen:**
+  - **Sayfa 1 (`BÖLÜM 0` / `ÖZET SAYFASI`):** Konuyu sıfırdan toparlayan kompakt konu kartları, karşılaştırma tabloları, formül şeritleri ve kritik sınav tuzakları.
+  - **Sonraki sayfalar (`ÇALIŞMA KİTABI`):** Dersin yapısına göre sayfa başına 6'lı (`2x3`) karışık soru kartları ya da devre/şema içeren derslerde sayfa başına 3 tam genişlikte soru; her soruda ipucu/mantık bandı, Orijinal + Türkçe soru metni, elle çözmeye uygun kesikli **ÇÖZÜM ALANI** ve sayfa altında o sayfanın cevap anahtarı.
+- **Gerçek dizgi kalitesi:** Tüm matematik ve mühendislik formülleri KaTeX ile basılır; kitaptan alınan devre veya diyagram görselleri kenar artığı bırakmadan temiz kırpılır; hiçbir kart sayfa ortasında bölünmez veya taşmaz.
 
 ## Kurulum (3 dakikada, sıfırdan)
 
