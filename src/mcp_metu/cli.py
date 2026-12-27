@@ -23,6 +23,7 @@ from mcp_metu.http_security import SecurityError, normalize_odtuclass_url
 from mcp_metu.moodle_client import ODTUClassClient, ODTUClassError
 from mcp_metu.profile import get_campus_profile, save_campus
 from mcp_metu.server import run_server
+from mcp_metu.updater import check_latest_version, run_self_update
 
 
 def _prompt_campus_choice() -> dict[str, str]:
@@ -143,12 +144,34 @@ def _cmd_doctor() -> int:
             print(f"  Kayıtlı ders  : {len(courses)}")
         else:
             print("  Giriş durumu  : Kimlik bilgisi yok (`metu-mcp setup` çalıştırın)")
+
+        ver_info = check_latest_version()
+        if ver_info.get("update_available"):
+            print(
+                f"  Güncelleme    : Yeni sürüm var! v{ver_info['latest_version']} "
+                "(güncellemek için: `uv run metu-mcp update`)"
+            )
+        elif ver_info.get("latest_version"):
+            print(f"  Sürüm durumu  : Güncel (v{ver_info['current_version']})")
         return 0
     except Exception as exc:
         print(f"  Hata          : {exc}", file=sys.stderr)
         return 1
     finally:
         client.close()
+
+
+def _cmd_update() -> int:
+    print(f"metu-mcp v{__version__} güncelleniyor (şifre ve kampüs ayarlarınız korunur)...")
+    res = run_self_update()
+    if not res.get("updated"):
+        print(f"Güncelleme başarısız: {res.get('error')}", file=sys.stderr)
+        return 1
+    print(f"Güncelleme tamamlandı: v{res['previous_version']} -> v{res['current_version']}")
+    if res.get("git_output"):
+        print(f"  Git : {res['git_output']}")
+    print(f"  Sonraki adım: {res['next_step']}")
+    return 0
 
 
 def _cmd_logout() -> int:
@@ -254,6 +277,9 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("serve", help="MCP sunucusunu stdio üzerinden başlat (varsayılan)")
     sub.add_parser("setup", help="ODTÜ hesap bilgilerini ve kampüs tercihini kaydet ve test et")
     sub.add_parser("doctor", help="ODTUClass bağlantısını ve yapılandırmayı doğrula")
+    sub.add_parser(
+        "update", help="metu-mcp'yi şifre/kampüs ayarlarını koruyarak son sürüme güncelle"
+    )
     sub.add_parser("logout", help="Kaydedilmiş kimlik bilgilerini sil")
 
     campus_parser = sub.add_parser(
@@ -297,6 +323,8 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(_cmd_campus(args.name))
     if cmd == "doctor":
         raise SystemExit(_cmd_doctor())
+    if cmd == "update":
+        raise SystemExit(_cmd_update())
     if cmd == "logout":
         raise SystemExit(_cmd_logout())
     if cmd == "config":

@@ -37,7 +37,17 @@ An unofficial, local-first Model Context Protocol (MCP) server for **METU (ODTÜ
    ```
    Restart your client and you're ready!
 
+## Updating (No Re-Setup Needed)
+
+Your credentials (OS keyring) and campus profile are stored outside the repo. To pull new features anytime, just run:
+```bash
+uv run metu-mcp update
+```
+Then restart Cursor, Claude, or Antigravity.
+
 ## Key Capabilities
+
+- **METU NCC Intranet (Read-Only):** Access `intranet.ncc.metu.edu.tr` services, handbooks, dorm info, IT/VPN FAQs, Libcal room booking, and campus directory via METU CAS (`ncc_intranet_list_services`, `ncc_intranet_get_page`).
 
 - **ODTUClass (Moodle REST):** Courses, materials, PDF/DOCX reading, assignments, grades, quizzes, weekly overview, change digest, and confirmation-gated write actions.
 - **METU Mail (IMAP/SMTP):** Read/search emails and send emails with attachments (preview + confirmation required).

@@ -27,12 +27,14 @@ from mcp_metu.library import MetuLibraryClient, format_citation
 from mcp_metu.library import get_library_info as _get_library_info
 from mcp_metu.mail_client import MetuMailClient, MetuMailError, resolve_mail_footer
 from mcp_metu.moodle_client import ODTUClassClient, ODTUClassError
+from mcp_metu.ncc_intranet import MetuNccIntranetClient
 from mcp_metu.planner import build_deadlines_ics, plan_schedule_from_sais
 from mcp_metu.profile import get_campus_profile as _load_campus_profile
 from mcp_metu.profile import resolve_campus, save_campus
 from mcp_metu.sais_client import MetuSaisClient, get_sais_security_policy
 from mcp_metu.state import diff_snapshots, load_snapshot, save_snapshot
 from mcp_metu.study_template import STUDY_WORKBOOK_STYLE_GUIDE, build_study_workbook_prompt
+from mcp_metu.updater import check_latest_version
 
 mcp = FastMCP(
     "metu-mcp",
@@ -66,6 +68,21 @@ _catalog_client: CourseCatalogClient | None = None
 _sais_client: MetuSaisClient | None = None
 _library_client: MetuLibraryClient | None = None
 _faculty_client: FacultyClient | None = None
+_intranet_client: MetuNccIntranetClient | None = None
+
+
+def get_intranet_client() -> MetuNccIntranetClient:
+    """Return a lazily initialized shared MetuNccIntranetClient instance."""
+    global _intranet_client
+    if _intranet_client is None:
+        _intranet_client = MetuNccIntranetClient()
+    return _intranet_client
+
+
+def set_intranet_client(client: MetuNccIntranetClient | None) -> None:
+    """Override the shared MetuNccIntranetClient (used in tests)."""
+    global _intranet_client
+    _intranet_client = client
 
 
 def get_faculty_client() -> FacultyClient:
@@ -1218,6 +1235,29 @@ def faculty_course_teaching_overview(course: str) -> dict[str, Any]:
         "forum_count": len(forums),
         "recent_discussions": recent_discussions[:15],
     }
+
+
+@mcp.tool()
+def check_for_updates() -> dict[str, Any]:
+    """Check GitHub for a newer metu-mcp release and show the 1-command update instruction."""
+    return check_latest_version()
+
+
+@mcp.tool()
+def ncc_intranet_list_services(category: str | None = None) -> dict[str, Any]:
+    """Read-only: List METU NCC Intranet services, handbooks, and readable pages (Libcal, Phonebook, Dorms, IT/VPN FAQ, Staj, Sinerji)."""
+    return get_intranet_client().list_services(category=category)
+
+
+@mcp.tool()
+def ncc_intranet_get_page(page_key: str) -> dict[str, Any]:
+    """Read-only: Fetch and parse an allowlisted METU NCC Intranet page via METU CAS.
+
+    Allowed `page_key` values: `profile`, `announcements`, `calendar_table`, `dorms`,
+    `technical_services`, `admin_services`, `health_safety`, `tabldot`, `alakart`,
+    `student_forms`, `it_faq`, `vpn_faq`.
+    """
+    return get_intranet_client().get_page(page_key)
 
 
 @mcp.prompt()

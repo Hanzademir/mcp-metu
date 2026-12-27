@@ -1,7 +1,7 @@
 # metu-mcp
 
 <p>
-  <img alt="Version" src="https://img.shields.io/badge/version-0.5.0-111827">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.6.0-111827">
   <img alt="Campuses" src="https://img.shields.io/badge/kamp%C3%BCs-Ankara%20%26%20K%C4%B1br%C4%B1s%20(NCC)-A3162D">
   <img alt="SAIS Firewall" src="https://img.shields.io/badge/SAIS-Salt--Okunur%20G%C3%BCvenlik%20Duvar%C4%B1-16a34a">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-2563eb">
@@ -181,6 +181,16 @@ Bu kritik işlemler için doğrudan [student.metu.edu.tr](https://student.metu.e
 | `get_library_info` | Ankara Merkez ve NCC Kütüphanesi çalışma saatleri, ödünç kuralları ve kampüs dışı VPN/Proxy veritabanı erişim rehberi |
 | `find_campus_location` | Ankara (`MM-25`, `BMB-1`, `U3`, `EA-102`) ve Kıbrıs (`TZ-11`, `SZ-20`, `SFL-104`, `R-105`) derslik kodu & bina konumunu ring önerisiyle bulur |
 
+### ODTÜ KKK Intranet Servisleri (Salt-Okunur)
+
+Kıbrıs Kampüsü için `intranet.ncc.metu.edu.tr` servislerine mevcut ODTÜ CAS bilgilerinle salt-okunur erişir (kayıt sildirme/form gönderme sayfaları güvenlik duvarıyla kalıcı engellidir):
+
+| Araç | Açıklama |
+| :--- | :--- |
+| `ncc_intranet_list_services` | Libcal oda rezervasyonu, Telefon Rehberi, Yurtlar, Teknik Hizmetler, Yaz Stajı, Sinerji, BAP, Bilişim/VPN SSS ve tüm PDF el kitapçıklarını listeler |
+| `ncc_intranet_get_page` | İzinli Intranet sayfalarını (`profile`, `dorms`, `it_faq`, `vpn_faq`, `student_forms`, `technical_services`, `health_safety`, `tabldot`, `alakart`, `calendar_table`, `announcements`) okur |
+| `check_for_updates` | GitHub'da daha yeni bir `metu-mcp` sürümü olup olmadığını kontrol eder |
+
 ### Akademisyenler ve Asistanlar İçin (Ankara & Kıbrıs)
 
 | Araç / Prompt | Açıklama |
@@ -246,11 +256,19 @@ Uygulamanı yeniden başlat. Hepsi bu kadar! *(İstersen `uv run metu-mcp config
 
 **Faydalı kısa komutlar:**
 ```bash
-uv run metu-mcp doctor          # Her şey çalışıyor mu kontrol et
+uv run metu-mcp update          # Yeni sürüme tek komutla geç (şifre/kampüs silinmez!)
+uv run metu-mcp doctor          # Bağlantıyı ve yeni sürüm durumunu kontrol et
 uv run metu-mcp campus ankara   # Kampüsü Ankara yap
 uv run metu-mcp campus ncc      # Kampüsü Kıbrıs (NCC) yap
 uv run metu-mcp logout          # Kayıtlı tüm şifre/tokenları sil
 ```
+
+### Güncelleme (Baştan kurulum gerekmez!)
+Halihazırda `metu-mcp` kullanıyorsan yeni özellikler çıktığında şifreni veya kampüs ayarını tekrar girmen gerekmez. Proje klasöründe tek komutu çalıştırıp yapay zeka uygulamanı yeniden başlatman yeterli:
+```bash
+uv run metu-mcp update
+```
+*(Keyring'deki şifren ve `~/.mcp-metu/profile.json` içindeki kampüs tercihin dokunulmadan korunur.)*
 
 ## Güvenlik ve gizlilik
 
