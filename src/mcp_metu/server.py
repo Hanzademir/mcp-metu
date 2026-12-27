@@ -23,7 +23,8 @@ from mcp_metu.faculty import (
     filter_proctoring_duties,
 )
 from mcp_metu.file_reader import extract_text_from_file
-from mcp_metu.library import MetuLibraryClient
+from mcp_metu.library import MetuLibraryClient, format_citation
+from mcp_metu.library import get_library_info as _get_library_info
 from mcp_metu.mail_client import MetuMailClient, MetuMailError, resolve_mail_footer
 from mcp_metu.moodle_client import ODTUClassClient, ODTUClassError
 from mcp_metu.planner import build_deadlines_ics, plan_schedule_from_sais
@@ -1004,9 +1005,87 @@ def export_deadlines_and_exams_ics(
 
 
 @mcp.tool()
-def search_openmetu_theses(query: str, limit: int = 10) -> dict[str, Any]:
-    """Search METU theses, term projects, and research articles on open.metu.edu.tr."""
-    return get_library_client().search_openmetu(query, limit=limit)
+def search_openmetu_theses(
+    query: str,
+    limit: int = 10,
+    year: int | None = None,
+    include_citations: bool = False,
+) -> dict[str, Any]:
+    """Search METU theses, term projects, and research articles on open.metu.edu.tr (with optional year filter & APA/IEEE/BibTeX citations)."""
+    return get_library_client().search_openmetu(
+        query,
+        limit=limit,
+        year=year,
+        include_citations=include_citations,
+    )
+
+
+@mcp.tool()
+def format_academic_citation(
+    title: str,
+    authors: str = "METU Researcher",
+    year: str = "n.d.",
+    url: str = "",
+    style: str = "all",
+    item_type: str = "thesis",
+) -> dict[str, str]:
+    """Generate clean APA, IEEE, and/or BibTeX citations for any OpenMETU thesis, article, or library book."""
+    return format_citation(
+        title=title,
+        authors=authors,
+        year=year,
+        url=url,
+        style=style,
+        item_type=item_type,
+    )
+
+
+@mcp.tool()
+def get_library_info(campus: str | None = None) -> dict[str, Any]:
+    """Get METU Ankara or NCC library hours, borrowing/renewal rules, and off-campus VPN/Proxy database access guide."""
+    return _get_library_info(campus=campus)
+
+
+@mcp.tool()
+def get_program_curriculum(
+    program: str,
+    campus: str | None = None,
+) -> dict[str, Any]:
+    """Fetch the official 8-semester curriculum (courses, METU credits, ECTS) from catalog.metu.edu.tr/program.php.
+
+    Args:
+        program: Department prefix (e.g. 'CNG', 'CENG', 'EEE', 'EE', 'ME') or 3-digit catalog program code ('355', '571').
+        campus: Optional override ('ankara' or 'ncc'). Defaults to saved campus.
+    """
+    return get_catalog_client().get_program_curriculum(program, campus=campus)
+
+
+@mcp.tool()
+def get_prerequisite_tree(
+    course_code: str,
+    campus: str | None = None,
+    max_depth: int = 3,
+) -> dict[str, Any]:
+    """Recursively build the official METU prerequisite chain for a course from catalog.metu.edu.tr."""
+    return get_catalog_client().get_prerequisite_tree(
+        course_code,
+        campus=campus,
+        max_depth=max_depth,
+    )
+
+
+@mcp.tool()
+def check_course_eligibility(
+    course_code: str,
+    passed_courses: list[str],
+    campus: str | None = None,
+) -> dict[str, Any]:
+    """Check whether a student's passed courses satisfy the official catalog prerequisites for `course_code`."""
+    return get_catalog_client().check_course_eligibility(
+        course_code,
+        passed_courses,
+        campus=campus,
+    )
 
 
 @mcp.tool()

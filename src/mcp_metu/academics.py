@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import re
 from typing import Any
 
@@ -12,6 +13,7 @@ from mcp_metu.http_security import validate_metu_url
 from mcp_metu.profile import Campus, freshness_meta, resolve_campus
 
 CATALOG_COURSE_URL = "https://catalog.metu.edu.tr/course.php"
+CATALOG_PROGRAM_URL = "https://catalog.metu.edu.tr/program.php"
 
 # Official METU 4.00 grading scale (ODTÜ Lisans Eğitim-Öğretim Yönetmeliği)
 METU_GRADE_POINTS: dict[str, float] = {
@@ -353,4 +355,148 @@ class CourseCatalogClient:
             "prerequisites": prereqs,
             "description": description,
             "source_url": source_url,
+        }
+
+    def get_program_curriculum(
+        self,
+        program: str,
+        *,
+        campus: str | None = None,
+    ) -> dict[str, Any]:
+        """Fetch the 8-semester official curriculum from catalog.metu.edu.tr/program.php."""
+        resolved: Campus = resolve_campus(campus)
+        raw = program.strip()
+        if re.fullmatch(r"\d{3}", raw):
+            prog_code = raw
+        else:
+            candidates = resolve_catalog_codes(f"{raw} 100", campus=resolved)
+            prog_code = candidates[0][:3]
+
+        url = validate_metu_url(f"{CATALOG_PROGRAM_URL}?fac_prog={prog_code}")
+        resp = self._http.get(url)
+        resp.raise_for_status()
+        semesters = self.parse_curriculum_html(resp.text)
+        total_courses = sum(len(s["courses"]) for s in semesters)
+        return {
+            "campus": resolved,
+            "program_code": prog_code,
+            "semester_count": len(semesters),
+            "total_courses": total_courses,
+            "semesters": semesters,
+            "_meta": freshness_meta(str(resp.url), campus=resolved),
+        }
+
+    @staticmethod
+    def parse_curriculum_html(html: str) -> list[dict[str, Any]]:
+        """Parse semester-by-semester curriculum tables from catalog.metu.edu.tr/program.php."""
+        soup = BeautifulSoup(html, "html.parser")
+        semesters: list[dict[str, Any]] = []
+        sem_idx = 0
+
+        for table in soup.find_all("table"):
+            rows = table.find_all("tr")
+            if len(rows) <= 1:
+                continue
+            headers = [
+                _clean(c.get_text(" ", strip=True)).lower() for c in rows[0].find_all(["th", "td"])
+            ]
+            if not ("course code" in headers and "course name" in headers):
+                continue
+            sem_idx += 1
+            courses: list[dict[str, str]] = []
+            for row in rows[1:]:
+                cols = [_clean(c.get_text(" ", strip=True)) for c in row.find_all(["th", "td"])]
+                if len(cols) >= 2 and cols[0] and cols[1]:
+                    if cols[0].lower().startswith("total"):
+                        continue
+                    courses.append(
+                        {
+                            "code": cols[0],
+                            "name": cols[1],
+                            "metu_credit": cols[2] if len(cols) > 2 else "",
+                            "ects": cols[5] if len(cols) > 5 else "",
+                        }
+                    )
+            if courses:
+                semesters.append({"semester": sem_idx, "courses": courses})
+        return semesters
+
+    def get_prerequisite_tree(
+        self,
+        course_code: str,
+        *,
+        campus: str | None = None,
+        max_depth: int = 3,
+    ) -> dict[str, Any]:
+        """Recursively build the official prerequisite tree for a course (cycle-safe)."""
+        resolved: Campus = resolve_campus(campus)
+        visited: set[str] = set()
+
+        def _walk(code: str, depth: int) -> dict[str, Any]:
+            try:
+                info = self.lookup_course(code, campus=resolved)
+            except Exception:
+                return {"code": code, "title": "", "prerequisites": []}
+            cat_code = info["catalog_code"]
+            node: dict[str, Any] = {
+                "catalog_code": cat_code,
+                "title": info.get("title", ""),
+                "metu_credit": info.get("metu_credit", ""),
+                "ects_credit": info.get("ects_credit", ""),
+                "prerequisites": [],
+            }
+            if depth >= max_depth or cat_code in visited:
+                return node
+            visited.add(cat_code)
+            for p_raw in info.get("prerequisites", []):
+                m = re.search(r"\b\d{7}\b", str(p_raw))
+                if m:
+                    node["prerequisites"].append(_walk(m.group(0), depth + 1))
+                else:
+                    node["prerequisites"].append({"raw": str(p_raw), "prerequisites": []})
+            return node
+
+        tree = _walk(course_code, 0)
+        return {
+            "campus": resolved,
+            "query": course_code,
+            "tree": tree,
+            "_meta": freshness_meta(CATALOG_COURSE_URL, campus=resolved),
+        }
+
+    def check_course_eligibility(
+        self,
+        course_code: str,
+        passed_courses: list[str],
+        *,
+        campus: str | None = None,
+    ) -> dict[str, Any]:
+        """Check whether a student's passed courses satisfy the official prerequisites for `course_code`."""
+        resolved: Campus = resolve_campus(campus)
+        info = self.lookup_course(course_code, campus=resolved)
+
+        passed_codes7: set[str] = set()
+        for pc in passed_courses:
+            with contextlib.suppress(ValueError):
+                passed_codes7.update(resolve_catalog_codes(pc, campus=resolved))
+
+        required_codes: list[str] = []
+        for p_raw in info.get("prerequisites", []):
+            required_codes.extend(re.findall(r"\b\d{7}\b", str(p_raw)))
+
+        satisfied = [c for c in required_codes if c in passed_codes7]
+        missing = [c for c in required_codes if c not in passed_codes7]
+        return {
+            "campus": resolved,
+            "course": info.get("title") or course_code,
+            "catalog_code": info.get("catalog_code"),
+            "eligible": len(missing) == 0,
+            "required_prerequisites": required_codes,
+            "satisfied": satisfied,
+            "missing": missing,
+            "note": (
+                "Önkoşul kontrolü resmi catalog.metu.edu.tr kaydına göredir; eşdeğer/consent "
+                "istisnaları için danışmanınıza ve SAIS ekranına teyit edin."
+            ),
+            "_meta": info.get("_meta"),
         }

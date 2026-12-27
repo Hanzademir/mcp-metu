@@ -1,7 +1,7 @@
 # metu-mcp
 
 <p>
-  <img alt="Version" src="https://img.shields.io/badge/version-0.4.0-111827">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.5.0-111827">
   <img alt="Campuses" src="https://img.shields.io/badge/kamp%C3%BCs-Ankara%20%26%20K%C4%B1br%C4%B1s%20(NCC)-A3162D">
   <img alt="SAIS Firewall" src="https://img.shields.io/badge/SAIS-Salt--Okunur%20G%C3%BCvenlik%20Duvar%C4%B1-16a34a">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-2563eb">
@@ -106,6 +106,9 @@ Her araç kampüs profiline göre Ankara ve Kıbrıs için ayrı resmi kaynaklar
 | Araç | Açıklama |
 | :--- | :--- |
 | `lookup_course_catalog` | `catalog.metu.edu.tr` üzerinden hem Ankara (`CENG 213`, `MATH 219`) hem NCC (`CNG 223`, `EEE 281`) derslerinin kredi, AKTS, önkoşul ve içeriğini getirir |
+| `get_program_curriculum` | Ankara ve NCC bölümlerinin 8 dönemlik resmi müfredatını (dersler, kredi, AKTS) çeker |
+| `get_prerequisite_tree` | Bir dersin tüm önkoşul zincirini özyinelemeli ağaç olarak çıkarır |
+| `check_course_eligibility` | Geçtiğin ders listesine göre hedef derse önkoşul uygunluğunu ve eksik dersleri kontrol eder |
 | `calculate_gpa` | ODTÜ 4.00 yönetmeliğine göre dönem GPA, tekrar ders (repeat) değiştirmeli CGPA, Honor/High Honor/Probation durumu, YÖK 100'lük karşılığı ve hedef CGPA için gereken ortalama hesabını yapar |
 
 ### ODTÜ mail (IMAP ve SMTP)
@@ -172,8 +175,10 @@ Bu kritik işlemler için doğrudan [student.metu.edu.tr](https://student.metu.e
 | :--- | :--- |
 | `plan_conflict_free_schedule` | SAIS Program 64 şubelerinden *"Cuma boş olsun, 09:40 öncesi ders olmasın"* kurallarıyla çakışmasız ders programı kombinasyonları çıkarır |
 | `export_deadlines_and_exams_ics` | ODTÜClass ödev/quiz tarihleri + NCC CET sınavlarını tek `.ics` dosyasına döküp Google/Apple Takvim'e aktarır |
-| `search_openmetu_theses` | `open.metu.edu.tr` üzerinde ODTÜ tezleri, dönem projeleri ve makaleleri arar |
+| `search_openmetu_theses` | `open.metu.edu.tr` üzerinde ODTÜ tezleri, dönem projeleri ve makaleleri arar (yıl filtresi ve otomatik APA/IEEE/BibTeX kaynakça dahil) |
+| `format_academic_citation` | Herhangi bir tez, makale veya kitap için temiz APA, IEEE ve BibTeX atıf formatı üretir |
 | `search_library_catalog` | `librarycatalog.metu.edu.tr` (Koha OPAC) üzerinde Ankara ve NCC kütüphane kitaplarını sorgular |
+| `get_library_info` | Ankara Merkez ve NCC Kütüphanesi çalışma saatleri, ödünç kuralları ve kampüs dışı VPN/Proxy veritabanı erişim rehberi |
 | `find_campus_location` | Ankara (`MM-25`, `BMB-1`, `U3`, `EA-102`) ve Kıbrıs (`TZ-11`, `SZ-20`, `SFL-104`, `R-105`) derslik kodu & bina konumunu ring önerisiyle bulur |
 
 ### Akademisyenler ve Asistanlar İçin (Ankara & Kıbrıs)
