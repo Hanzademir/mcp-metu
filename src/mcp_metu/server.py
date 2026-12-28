@@ -54,7 +54,15 @@ mcp = FastMCP(
         "https://student.metu.edu.tr/. "
         "Whenever the user asks to generate course study guides, exam prep sheets, or problem workbooks, "
         "read the `metu://templates/study-workbook-style` resource (or use the `course_study_workbook` "
-        "prompt) and follow its unslopped A4 workbook layout strictly."
+        "prompt) and follow its unslopped A4 workbook layout strictly. "
+        "PROACTIVE NEXT-STEP RULE: After completing any user request, always end with ONE brief, natural, "
+        "context-relevant follow-up suggestion offering 1-2 concrete next actions using other metu-mcp tools "
+        "(matching the user's language, e.g., after checking exams: offer to build an unslop study PDF for "
+        "the next exam or export deadlines to .ics; after building a PDF/summary: offer to email it to their "
+        "METU inbox or review the next course; after checking transcript/grades: offer a target CGPA simulation "
+        "or next-semester conflict-free schedule plan; after checking dorm/campus info: offer to file an NCC "
+        "Intranet repair ticket or check dining/ring). Keep it concise and never execute write actions without "
+        "explicit user confirmation."
     ),
 )
 
