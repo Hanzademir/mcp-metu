@@ -19,9 +19,16 @@ from mcp_metu.credentials import (
     normalize_metu_username,
     save_credentials,
 )
+from mcp_metu.harness import (
+    DEFAULT_LOCAL_BASE_URL,
+    DEFAULT_LOCAL_MODEL,
+    LocalLLMHarness,
+    build_openai_tool_schemas,
+)
 from mcp_metu.http_security import SecurityError, normalize_odtuclass_url
 from mcp_metu.moodle_client import ODTUClassClient, ODTUClassError
 from mcp_metu.profile import get_campus_profile, save_campus
+from mcp_metu.server import mcp as mcp_server
 from mcp_metu.server import run_server
 from mcp_metu.updater import check_latest_version, run_self_update
 
@@ -268,15 +275,106 @@ def _cmd_config(client_name: str) -> int:
     return 0
 
 
+def _terminal_confirm_write(tool_name: str, args: dict[str, object]) -> bool:
+    print(f"\n[GÜVENLİK ONAYI] Yerel model yazma aracını çalıştırmak istiyor: {tool_name}")
+    print(json.dumps(args, indent=2, ensure_ascii=False))
+    ans = input("Bu işlemi gerçekten çalıştırmak istiyor musunuz? [e/H]: ").strip().lower()
+    return ans in {"e", "evet", "y", "yes"}
+
+
+def _cmd_harness(
+    *,
+    model: str,
+    base_url: str,
+    api_key: str | None,
+    prompt: str | None,
+) -> int:
+    harness = LocalLLMHarness(
+        mcp_server,
+        base_url=base_url,
+        model=model,
+        api_key=api_key,
+        confirm_callback=_terminal_confirm_write,
+    )
+    try:
+        if prompt:
+            print(harness.ask(prompt))
+            return 0
+
+        print(f"metu-mcp Yerel LLM Harness v{__version__}")
+        print(f"  Model    : {harness.model}")
+        print(f"  Endpoint : {harness.base_url}")
+        print(
+            f"  Araçlar  : {len(harness.tools)} metu-mcp aracı yüklendi (SAIS Güvenlik Duvarı aktif)"
+        )
+        print("Çıkmak için 'exit' veya Ctrl+C yazın.\n")
+        while True:
+            try:
+                user_msg = input("Sen > ").strip()
+            except (EOFError, KeyboardInterrupt):
+                print()
+                break
+            if not user_msg:
+                continue
+            if user_msg.lower() in {"exit", "quit", "q"}:
+                break
+            try:
+                reply = harness.ask(user_msg)
+                print(f"\nAsistan > {reply}\n")
+            except Exception as exc:
+                print(f"\nHata: {exc}\n", file=sys.stderr)
+        return 0
+    finally:
+        harness.close()
+
+
+def _cmd_tools_schema() -> int:
+    schemas = build_openai_tool_schemas(mcp_server)
+    print(json.dumps(schemas, indent=2, ensure_ascii=False))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="metu-mcp",
-        description="metu-mcp: ODTÜ Ankara ve Kuzey Kıbrıs (NCC) MCP sunucusu ve CLI aracı.",
+        description="metu-mcp: ODTÜ Ankara ve Kuzey Kıbrıs (NCC) MCP sunucusu ve yerel LLM harness aracı.",
     )
     parser.add_argument("--version", action="version", version=f"metu-mcp {__version__}")
     sub = parser.add_subparsers(dest="command")
 
-    sub.add_parser("serve", help="MCP sunucusunu stdio üzerinden başlat (varsayılan)")
+    serve_parser = sub.add_parser(
+        "serve", help="MCP sunucusunu başlat (stdio, sse veya streamable-http)"
+    )
+    serve_parser.add_argument(
+        "--transport",
+        choices=["stdio", "sse", "streamable-http"],
+        default="stdio",
+        help="Taşıma protokolü (yerel LLM / Open WebUI / LM Studio için streamable-http veya sse)",
+    )
+    serve_parser.add_argument("--host", default="127.0.0.1", help="HTTP/SSE dinleme adresi")
+    serve_parser.add_argument("--port", type=int, default=8765, help="HTTP/SSE portu")
+
+    harness_parser = sub.add_parser(
+        "harness",
+        help="Ollama, LM Studio, llama.cpp veya vLLM gibi yerel (sansürsüz dahil) LLM'leri metu-mcp araçlarıyla çalıştır",
+    )
+    harness_parser.add_argument(
+        "--model", default=DEFAULT_LOCAL_MODEL, help="Yerel model adı (örn. qwen2.5:7b, llama3.1)"
+    )
+    harness_parser.add_argument(
+        "--base-url",
+        default=DEFAULT_LOCAL_BASE_URL,
+        help="OpenAI-uyumlu yerel API adresi (Ollama: http://127.0.0.1:11434/v1, LM Studio: http://127.0.0.1:1234/v1)",
+    )
+    harness_parser.add_argument("--api-key", default=None, help="İsteğe bağlı API anahtarı")
+    harness_parser.add_argument(
+        "-p", "--prompt", default=None, help="Tek seferlik soru çalıştır ve çık"
+    )
+
+    sub.add_parser(
+        "tools-schema",
+        help="Özel yerel LLM harness'ları için OpenAI uyumlu JSON araç şemasını yazdır",
+    )
     sub.add_parser("setup", help="ODTÜ hesap bilgilerini ve kampüs tercihini kaydet ve test et")
     sub.add_parser("doctor", help="ODTUClass bağlantısını ve yapılandırmayı doğrula")
     sub.add_parser(
@@ -318,8 +416,23 @@ def main(argv: list[str] | None = None) -> None:
     cmd = args.command or "serve"
 
     if cmd == "serve":
-        run_server()
+        run_server(
+            transport=getattr(args, "transport", "stdio"),
+            host=getattr(args, "host", "127.0.0.1"),
+            port=getattr(args, "port", 8765),
+        )
         return
+    if cmd == "harness":
+        raise SystemExit(
+            _cmd_harness(
+                model=args.model,
+                base_url=args.base_url,
+                api_key=args.api_key,
+                prompt=args.prompt,
+            )
+        )
+    if cmd == "tools-schema":
+        raise SystemExit(_cmd_tools_schema())
     if cmd == "setup":
         raise SystemExit(_cmd_setup())
     if cmd == "campus":

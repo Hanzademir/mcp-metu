@@ -1430,6 +1430,16 @@ def course_study_workbook(course: str, scope: str = "final") -> str:
     return build_study_workbook_prompt(course=course, scope=scope)
 
 
-def run_server() -> None:
-    """Start the FastMCP stdio server."""
+def run_server(
+    *,
+    transport: str = "stdio",
+    host: str = "127.0.0.1",
+    port: int = 8765,
+) -> None:
+    """Start the FastMCP server over stdio (default), sse, or streamable-http for local harnesses."""
+    if transport in {"sse", "streamable-http"}:
+        mcp.settings.host = host
+        mcp.settings.port = port
+        mcp.run(transport=transport)  # type: ignore[arg-type]
+        return
     mcp.run()

@@ -1,7 +1,7 @@
 # metu-mcp
 
 <p>
-  <img alt="Version" src="https://img.shields.io/badge/version-0.9.0-111827">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.10.0-111827">
   <img alt="Campuses" src="https://img.shields.io/badge/campus-Ankara%20%26%20NCC%20(Cyprus)-A3162D">
   <img alt="SAIS Firewall" src="https://img.shields.io/badge/SAIS-Read--Only%20Firewall-16a34a">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-2563eb">
@@ -18,7 +18,7 @@
 
 [Tam çözünürlüklü tanıtım videosu (MP4)](docs/demo.mp4)
 
-## Tüm Özellikler (v0.9.0)
+## Tüm Özellikler (v0.10.0)
 
 | Kategori | Özellikler |
 | :--- | :--- |
@@ -33,6 +33,7 @@
 | **Katalog, Müfredat, Kütüphane & GPA** | `catalog.metu.edu.tr` ders sorgu, **8 dönemlik bölüm müfredatı**, özyinelemeli **önkoşul ağacı & uygunluk kontrolü**, `open.metu.edu.tr` tez arama + **APA / IEEE / BibTeX** atıf üretici, Koha kütüphane kataloğu + VPN rehberi, ODTÜ 4.00 yönetmeliğine uygun GPA/CGPA (repeat + hedef ortalama) hesaplayıcı. |
 | **Akademisyenler & Asistanlar İçin** | CET gözetmenlik takvimi + `.ics`, not giriş/danışman onay takvimi filtresi, `avesis.metu.edu.tr` akademisyen araması, ODTÜClass eğitmen özeti ve ödev/quiz + çözüm anahtarı PDF taslağı. |
 | **Unslop Minimal A4 PDF Şablonu** | Beyaz kağıt zemini, `1px` nötr çerçeveler, KaTeX formüller, kesikli çözüm alanı, sayfa altı cevap anahtarı (mor gradyan, glow veya emoji süslemesi yok). |
+| **Yerel LLM Harness (Ollama / LM Studio / vLLM)** | Herhangi bir yerel (sansürsüz dahil) OpenAI-uyumlu modeli doğrudan `metu-mcp` araçlarına bağlar (`metu-mcp harness`, `metu-mcp serve --transport streamable-http\|sse`, `tools-schema`). Yazma araçları kod seviyesinde `[e/H]` terminal onayıyla kilitlidir. |
 | **Tek Komutla Kurulum & Güncelleme** | `uv run metu-mcp setup` + `uv run metu-mcp install cursor\|claude\|antigravity` + şifre/kampüs silinmeden tek komutla `uv run metu-mcp update`. |
 
 > [!TIP]
@@ -275,6 +276,31 @@ uv run metu-mcp campus ankara   # Kampüsü Ankara yap
 uv run metu-mcp campus ncc      # Kampüsü Kıbrıs (NCC) yap
 uv run metu-mcp logout          # Kayıtlı tüm şifre/tokenları sil
 ```
+
+### Yerel LLM Harness (Ollama, LM Studio, llama.cpp, vLLM, Open WebUI)
+
+Bulut LLM kullanmak istemiyorsan veya kendi bilgisayarındaki herhangi bir yerel (sansürsüz dahil) modeli `metu-mcp` araçlarıyla çalıştırmak istiyorsan yerleşik harness'ı doğrudan kullanabilirsin:
+
+```bash
+# Ollama (varsayılan: http://127.0.0.1:11434/v1)
+uv run metu-mcp harness --model qwen2.5:7b
+
+# LM Studio (http://127.0.0.1:1234/v1)
+uv run metu-mcp harness --base-url http://127.0.0.1:1234/v1 --model local-model
+
+# Tek seferlik soru
+uv run metu-mcp harness --model qwen2.5:7b -p "Bu hafta ne sınavım var?"
+
+# Open WebUI / LM Studio / LangGraph / CrewAI için HTTP veya SSE MCP sunucusu
+uv run metu-mcp serve --transport streamable-http --host 127.0.0.1 --port 8765
+uv run metu-mcp serve --transport sse --host 127.0.0.1 --port 8765
+
+# Kendi özel Python harness'ın için OpenAI uyumlu tüm araç şemalarını (JSON) al
+uv run metu-mcp tools-schema
+```
+
+> [!NOTE]
+> **Yerel/Sansürsüz Model Güvenliği:** Yerel bir model kendi başına `confirm=True` gönderse bile harness yazma araçlarını (`mail_send_email`, `submit_assignment`, `ncc_submit_repair_request` vb.) terminalde açık `[e/H]` onayın olmadan çalıştırmaz. SAIS Güvenlik Duvarı ve `*.metu.edu.tr` alan adı kilidi Python seviyesinde her zaman aktiftir.
 
 ### Güncelleme (Baştan kurulum gerekmez!)
 Halihazırda `metu-mcp` kullanıyorsan yeni özellikler çıktığında şifreni veya kampüs ayarını tekrar girmen gerekmez. Proje klasöründe tek komutu çalıştırıp yapay zeka uygulamanı yeniden başlatman yeterli:
