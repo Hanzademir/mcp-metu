@@ -18,7 +18,14 @@ from mcp_metu.file_reader import sanitize_filename
 from mcp_metu.http_security import normalize_odtuclass_url, validate_metu_url
 
 MOODLE_MOBILE_SERVICE = "moodle_mobile_app"
-_INVALID_TOKEN_CODES = {"invalidtoken", "accessexception", "invalidrecord"}
+_INVALID_TOKEN_CODES = {
+    "invalidtoken",
+    "tokenexpired",
+    "accessexception",
+    "invalidrecord",
+    "requireloginerror",
+    "invalidlogin",
+}
 
 # Prevent httpx/httpcore from logging request URLs containing Moodle ?token=... query params.
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -99,8 +106,11 @@ class ODTUClassClient:
     def _authenticate(self) -> str:
         """Obtain a Moodle Mobile web service token using username and password."""
         if not self._credentials.has_login:
+            # Reload from OS keyring in case the user ran `metu-mcp setup` while the MCP server was running
+            self._credentials = load_credentials()
+        if not self._credentials.has_login:
             raise ODTUClassAuthError(
-                "ODTUClass credentials are not configured. Run `mcp-metu setup` or set "
+                "ODTUClass credentials are not configured. Run `metu-mcp setup` or set "
                 "METU_USERNAME and METU_PASSWORD (or METU_ODTUCLASS_TOKEN)."
             )
 
@@ -143,6 +153,9 @@ class ODTUClassClient:
                 }
             )
             resp = self._http.post(endpoint, data=form_data)
+            if resp.status_code in {401, 403} and attempt == 0 and self._credentials.has_login:
+                token = self._authenticate()
+                continue
             resp.raise_for_status()
             data = resp.json()
 

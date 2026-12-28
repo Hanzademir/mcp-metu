@@ -315,6 +315,12 @@ class MetuNccIntranetClient:
         url = enforce_intranet_readonly(f"{INTRANET_BASE_URL}{meta['path']}")
         resp = self._http.get(url)
         resp.raise_for_status()
+        if "login.metu.edu.tr" in str(resp.url).lower():
+            # CAS session expired (e.g. after 1 hour) — silently re-authenticate and retry once
+            self._logged_in = False
+            self._ensure_login()
+            resp = self._http.get(url)
+            resp.raise_for_status()
         parsed = parse_intranet_page_html(resp.text, source_url=str(resp.url))
         return {
             "campus": "ncc",
