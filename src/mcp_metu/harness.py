@@ -33,23 +33,45 @@ HARNESS_WRITE_TOOLS: frozenset[str] = frozenset(
 )
 
 
-def build_openai_tool_schemas(mcp_server: Any) -> list[dict[str, Any]]:
-    """Convert all registered FastMCP tools into OpenAI-compatible function-calling schemas."""
+def _compact_schema(schema: dict[str, Any]) -> dict[str, Any]:
+    """Strip verbose Pydantic `title` keys so 7B/12B local LLMs process tool schemas much faster."""
+    cleaned: dict[str, Any] = {}
+    for k, v in schema.items():
+        if k == "title":
+            continue
+        if isinstance(v, dict):
+            cleaned[k] = _compact_schema(v)
+        elif isinstance(v, list):
+            cleaned[k] = [_compact_schema(x) if isinstance(x, dict) else x for x in v]
+        else:
+            cleaned[k] = v
+    return cleaned
+
+
+def build_openai_tool_schemas(
+    mcp_server: Any,
+    *,
+    tool_filter: set[str] | None = None,
+) -> list[dict[str, Any]]:
+    """Convert registered FastMCP tools into compact OpenAI-compatible function-calling schemas."""
     tools = asyncio.run(mcp_server.list_tools())
     schemas: list[dict[str, Any]] = []
     for t in tools:
-        params = (
+        if tool_filter and t.name not in tool_filter:
+            continue
+        raw_params = (
             t.inputSchema
             if isinstance(t.inputSchema, dict)
             else {"type": "object", "properties": {}}
         )
+        first_line = (t.description or "").strip().splitlines()[0] if t.description else ""
         schemas.append(
             {
                 "type": "function",
                 "function": {
                     "name": t.name,
-                    "description": (t.description or "").strip()[:1024],
-                    "parameters": params,
+                    "description": first_line[:180],
+                    "parameters": _compact_schema(raw_params),
                 },
             }
         )
@@ -105,6 +127,47 @@ def execute_mcp_tool(
         return {"error": f"{type(exc).__name__}: {exc}"}
 
 
+def _extract_inline_tool_calls(
+    content: str,
+    valid_tool_names: set[str],
+) -> list[dict[str, Any]]:
+    """Fallback parser for local/uncensored models that emit JSON tool calls inside message.content."""
+    extracted: list[dict[str, Any]] = []
+    if not content or "{" not in content:
+        return extracted
+    decoder = json.JSONDecoder()
+    idx = 0
+    while idx < len(content):
+        brace = content.find("{", idx)
+        if brace == -1:
+            break
+        try:
+            obj, end = decoder.raw_decode(content, brace)
+            idx = end
+        except json.JSONDecodeError:
+            idx = brace + 1
+            continue
+        if (
+            isinstance(obj, dict)
+            and isinstance(obj.get("name"), str)
+            and obj["name"] in valid_tool_names
+        ):
+            args = obj.get("arguments") or obj.get("parameters") or {}
+            extracted.append(
+                {
+                    "id": f"inline_{len(extracted) + 1}",
+                    "type": "function",
+                    "function": {
+                        "name": obj["name"],
+                        "arguments": json.dumps(args, ensure_ascii=False)
+                        if isinstance(args, dict)
+                        else str(args),
+                    },
+                }
+            )
+    return extracted
+
+
 class LocalLLMHarness:
     """OpenAI-compatible tool-calling agent loop for Ollama, LM Studio, llama.cpp, and vLLM."""
 
@@ -116,6 +179,7 @@ class LocalLLMHarness:
         model: str | None = None,
         api_key: str | None = None,
         max_tool_rounds: int = 8,
+        tool_filter: set[str] | None = None,
         confirm_callback: Callable[[str, dict[str, Any]], bool] | None = None,
         http_client: httpx.Client | None = None,
     ) -> None:
@@ -129,7 +193,7 @@ class LocalLLMHarness:
         self.confirm_callback = confirm_callback
         self._http = http_client or httpx.Client(timeout=120.0)
         self._owns_http = http_client is None
-        self.tools = build_openai_tool_schemas(mcp_server)
+        self.tools = build_openai_tool_schemas(mcp_server, tool_filter=tool_filter)
         self.messages: list[dict[str, Any]] = [
             {
                 "role": "system",
@@ -165,6 +229,11 @@ class LocalLLMHarness:
             data = resp.json()
             choice = data["choices"][0]["message"]
             tool_calls = choice.get("tool_calls") or []
+            if not tool_calls:
+                valid_names = {t["function"]["name"] for t in self.tools}
+                tool_calls = _extract_inline_tool_calls(
+                    str(choice.get("content") or ""), valid_names
+                )
 
             if not tool_calls:
                 answer = str(choice.get("content") or "").strip()
