@@ -60,3 +60,96 @@ def test_intranet_list_services_and_page_parser():
     assert "Sidebar Menu" not in " ".join(parsed["lines"])
     assert "Yurtlar Bilgisi" in parsed["lines"]
     assert parsed["links"][0]["url"] == "https://intranet.ncc.metu.edu.tr/files/YURT_REHBERI.pdf"
+
+
+def test_ncc_repair_form_options_dry_run_and_kill_switch(monkeypatch):
+    from mcp_metu import server
+    from mcp_metu.credentials import Credentials
+    from mcp_metu.ncc_intranet import NccIntranetError
+
+    sample_form_html = """
+    <html><body>
+      <form method="post" action="./RepairAndITServicesRequest.aspx">
+        <input type="hidden" name="__VIEWSTATE" value="MOCKVS" />
+        <input type="text" name="ctl00$ctl00$BodyPlaceHolder$cpOtherPages$rpFormContainer$pnlForm$NestedBodyPlaceHolder$ucRepairAndITServicesRequest$pnlForm$txtAdiSoyadi" value="ALI VELI" />
+        <table id="x_cmbKategori_DDD_L_LBT">
+          <tr><td>Mekanik Tesisat İşleri</td></tr>
+          <tr><td>Ağ Erişimi &amp; Telefon Hizmetleri</td></tr>
+        </table>
+        <table id="x_cmbBina_DDD_L_LBT">
+          <tr><td>1. Yurt</td></tr>
+          <tr><td>2. Yurt</td></tr>
+        </table>
+        <script>
+          dxo.name = 'cmbKategori_DDD_L'; dxo.itemsValue = ['MEKANIK','AGTEL'];
+          dxo.name = 'cmbBina_DDD_L'; dxo.itemsValue = ['10-D1','10-D2'];
+        </script>
+      </form>
+    </body></html>
+    """
+    posted_bodies: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.method == "POST":
+            posted_bodies.append(req.content.decode("utf-8"))
+            return httpx.Response(
+                200,
+                text='<div id="BodyPlaceHolder_cpOtherPages_pcMessage">Talebiniz başarıyla alındı.</div>',
+            )
+        return httpx.Response(200, text=sample_form_html)
+
+    client = MetuNccIntranetClient(
+        credentials=Credentials(username="e123456", password="pw"),
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    server.set_intranet_client(client)
+    try:
+        opts = server.ncc_repair_get_options()
+        assert opts["full_name"] == "ALI VELI"
+        assert opts["categories"][0]["code"] == "MEKANIK"
+        assert opts["buildings"][1]["code"] == "10-D2"
+
+        # Dry run must NOT POST
+        preview = server.ncc_submit_repair_request(
+            category="mekanik",
+            subject="Musluk arızası",
+            description="Lavabo musluğu damlatıyor",
+            building="2. Yurt",
+            room="204",
+            phone="05331234567",
+            confirm=False,
+        )
+        assert preview["dry_run"] is True
+        assert preview["preview"]["category"]["code"] == "MEKANIK"
+        assert preview["preview"]["building"]["code"] == "10-D2"
+        assert len(posted_bodies) == 0
+
+        # Confirmed submit POSTs properly
+        sent = server.ncc_submit_repair_request(
+            category="MEKANIK",
+            subject="Musluk arızası",
+            description="Lavabo musluğu damlatıyor",
+            building="10-D2",
+            room="204",
+            phone="05331234567",
+            confirm=True,
+        )
+        assert sent["dry_run"] is False
+        assert sent["submitted"] is True
+        assert "başarıyla" in sent["server_message"]
+        assert len(posted_bodies) == 1
+
+        # Kill switch blocks writes
+        monkeypatch.setenv("MCP_METU_INTRANET_WRITES", "0")
+        with pytest.raises(NccIntranetError, match="kapalı"):
+            server.ncc_submit_repair_request(
+                category="MEKANIK",
+                subject="Test",
+                description="Test",
+                building="10-D2",
+                phone="05331234567",
+                confirm=False,
+            )
+    finally:
+        server.set_intranet_client(None)
+        client.close()

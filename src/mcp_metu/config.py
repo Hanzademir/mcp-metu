@@ -30,6 +30,7 @@ class Settings:
     max_download_bytes: int = MAX_DOWNLOAD_BYTES
     odtuclass_writes_enabled: bool = True
     mail_writes_enabled: bool = True
+    intranet_writes_enabled: bool = True
 
 
 def get_settings(base_url_override: str | None = None) -> Settings:
@@ -60,4 +61,5 @@ def get_settings(base_url_override: str | None = None) -> Settings:
         timeout_seconds=timeout,
         odtuclass_writes_enabled=_env_flag("MCP_METU_ODTUCLASS_WRITES", True),
         mail_writes_enabled=_env_flag("MCP_METU_MAIL_WRITES", True),
+        intranet_writes_enabled=_env_flag("MCP_METU_INTRANET_WRITES", True),
     )

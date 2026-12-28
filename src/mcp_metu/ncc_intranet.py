@@ -21,7 +21,19 @@ from mcp_metu.http_security import SecurityError, validate_metu_url
 from mcp_metu.profile import freshness_meta
 
 INTRANET_BASE_URL = "https://intranet.ncc.metu.edu.tr"
+PORTAL_REPAIR_URL = (
+    "https://portal.ncc.metu.edu.tr/CommonPages/Pages/RepairAndITServicesRequest.aspx"
+)
 PHONEBOOK_URL = "https://phonebook.ncc.metu.edu.tr/"
+
+_REPAIR_FIELD_PREFIX = (
+    "ctl00$ctl00$BodyPlaceHolder$cpOtherPages$rpFormContainer$pnlForm$"
+    "NestedBodyPlaceHolder$ucRepairAndITServicesRequest$pnlForm$"
+)
+_REPAIR_ID_PREFIX = (
+    "BodyPlaceHolder_cpOtherPages_rpFormContainer_pnlForm_"
+    "NestedBodyPlaceHolder_ucRepairAndITServicesRequest_pnlForm_"
+)
 
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
@@ -310,4 +322,201 @@ class MetuNccIntranetClient:
             "title": meta["title"],
             **parsed,
             "_meta": freshness_meta(str(resp.url), campus="ncc"),
+        }
+
+    def _cas_get(self, url: str) -> httpx.Response:
+        """GET a METU NCC page, transparently completing METU CAS login if redirected."""
+        creds = self._creds or load_credentials()
+        if not (creds.username and creds.password):
+            raise NccIntranetError(
+                "ODTÜ KKK Portal için ODTÜ kullanıcı adı ve şifresi gerekli (`metu-mcp setup` çalıştırın)."
+            )
+        resp = self._http.get(validate_metu_url(url))
+        resp.raise_for_status()
+        if "login.metu.edu.tr" in str(resp.url).lower():
+            soup = BeautifulSoup(resp.text, "html.parser")
+            form = soup.find("form")
+            if form is None:
+                raise NccIntranetError("METU CAS giriş formu bulunamadı.")
+            action = validate_metu_url(urljoin(str(resp.url), str(form.get("action") or resp.url)))
+            payload = {
+                str(i.get("name")): str(i.get("value") or "")
+                for i in form.find_all("input")
+                if i.get("name")
+            }
+            payload["username"] = creds.username
+            payload["password"] = creds.password
+            resp = self._http.post(action, data=payload)
+            resp.raise_for_status()
+            if "login.metu.edu.tr" in str(resp.url).lower():
+                raise NccIntranetError(
+                    "METU CAS girişi başarısız; kullanıcı adı/şifreyi kontrol edin."
+                )
+        return resp
+
+    @staticmethod
+    def parse_repair_form_options(html: str) -> dict[str, Any]:
+        """Extract auto-filled student name, DevExpress categories, and campus buildings from RepairAndITServicesRequest.aspx."""
+        soup = BeautifulSoup(html, "html.parser")
+
+        name_inp = soup.find("input", {"name": f"{_REPAIR_FIELD_PREFIX}txtAdiSoyadi"})
+        full_name = str(name_inp.get("value") or "").strip() if name_inp else ""
+
+        def _extract_combo(ctrl: str) -> list[dict[str, str]]:
+            tbl = soup.find("table", id=re.compile(rf"{ctrl}_DDD_L_LBT$"))
+            labels = (
+                [
+                    _clean(td.get_text(" ", strip=True))
+                    for td in tbl.find_all("td")
+                    if td.get_text(strip=True)
+                ]
+                if tbl
+                else []
+            )
+            m = re.search(rf"{ctrl}_DDD_L'.*?itemsValue\s*=\s*\[([^\]]+)\]", html, re.S)
+            values = (
+                [v.strip().strip("'\"") for v in m.group(1).split(",") if v.strip()] if m else []
+            )
+            items: list[dict[str, str]] = []
+            for idx, lbl in enumerate(labels):
+                val = values[idx] if idx < len(values) else lbl
+                items.append({"code": val, "label": lbl})
+            return items
+
+        return {
+            "full_name": full_name,
+            "categories": _extract_combo("cmbKategori"),
+            "buildings": _extract_combo("cmbBina"),
+        }
+
+    def get_repair_form_options(self) -> dict[str, Any]:
+        """Read-only: Fetch live fault categories and campus buildings from METU NCC Technical/IT Repair portal."""
+        resp = self._cas_get(PORTAL_REPAIR_URL)
+        parsed = self.parse_repair_form_options(resp.text)
+        return {
+            "campus": "ncc",
+            "form_url": str(resp.url),
+            **parsed,
+            "_meta": freshness_meta(str(resp.url), campus="ncc"),
+        }
+
+    @staticmethod
+    def _match_option(
+        query: str, options: list[dict[str, str]], field_label: str
+    ) -> dict[str, str]:
+        q = query.strip().lower()
+        for opt in options:
+            if opt["code"].lower() == q or opt["label"].lower() == q:
+                return opt
+        for opt in options:
+            if q in opt["label"].lower() or q in opt["code"].lower():
+                return opt
+        avail = ", ".join(f"{o['code']} ({o['label']})" for o in options[:10])
+        raise ValueError(f"Geçersiz {field_label}: {query!r}. Örnek seçenekler: {avail}")
+
+    def submit_repair_request(
+        self,
+        *,
+        category: str,
+        subject: str,
+        description: str,
+        building: str,
+        phone: str,
+        subcategory: str = "",
+        block: str = "",
+        floor: str = "",
+        room: str = "",
+        preferred_date: str = "",
+        preferred_time: str = "",
+        confirm: bool = False,
+    ) -> dict[str, Any]:
+        """Prepare (dry-run) or submit a METU NCC Technical/IT Repair fault ticket on portal.ncc.metu.edu.tr."""
+        if not subject.strip() or not description.strip():
+            raise ValueError("Konu (`subject`) ve arıza açıklaması (`description`) boş olamaz.")
+        if not phone.strip():
+            raise ValueError("İletişim için telefon numarası (`phone`) zorunludur.")
+
+        resp = self._cas_get(PORTAL_REPAIR_URL)
+        opts = self.parse_repair_form_options(resp.text)
+        cat_match = self._match_option(category, opts["categories"], "kategori")
+        bldg_match = self._match_option(building, opts["buildings"], "bina")
+
+        preview = {
+            "full_name": opts["full_name"],
+            "phone": phone.strip(),
+            "category": cat_match,
+            "subcategory": subcategory.strip(),
+            "building": bldg_match,
+            "block": block.strip(),
+            "floor": floor.strip(),
+            "room": room.strip(),
+            "subject": subject.strip(),
+            "description": description.strip(),
+            "preferred_date": preferred_date.strip(),
+            "preferred_time": preferred_time.strip(),
+            "target_url": str(resp.url),
+        }
+        if not confirm:
+            return {
+                "dry_run": True,
+                "action": "ncc_submit_repair_request",
+                "preview": preview,
+                "instruction": (
+                    "Arıza talebi önizlemesini kullanıcıya gösterin; kullanıcı açık onay verdikten sonra "
+                    "`confirm=True` ile tekrar çağırın."
+                ),
+            }
+
+        soup = BeautifulSoup(resp.text, "html.parser")
+        form = soup.find("form")
+        if form is None:
+            raise NccIntranetError("Arıza talep formu bulunamadı.")
+
+        post_data = {
+            str(i["name"]): str(i.get("value") or "")
+            for i in form.find_all("input", {"type": "hidden"})
+            if i.get("name")
+        }
+        post_data.update(
+            {
+                f"{_REPAIR_FIELD_PREFIX}txtAdiSoyadi": opts["full_name"],
+                f"{_REPAIR_FIELD_PREFIX}txtTel": phone.strip(),
+                f"{_REPAIR_ID_PREFIX}txtTel_Raw": re.sub(r"\D+", "", phone),
+                f"{_REPAIR_FIELD_PREFIX}cmbKategori": cat_match["label"],
+                f"{_REPAIR_ID_PREFIX}cmbKategori_VI": cat_match["code"],
+                f"{_REPAIR_FIELD_PREFIX}cmbAltKategori": subcategory.strip(),
+                f"{_REPAIR_ID_PREFIX}cmbAltKategori_VI": subcategory.strip(),
+                f"{_REPAIR_FIELD_PREFIX}txtKonu": subject.strip(),
+                f"{_REPAIR_FIELD_PREFIX}mmTalepEdilenHizmetiTanimlayiniz": description.strip(),
+                f"{_REPAIR_FIELD_PREFIX}cmbBina": bldg_match["label"],
+                f"{_REPAIR_ID_PREFIX}cmbBina_VI": bldg_match["code"],
+                f"{_REPAIR_FIELD_PREFIX}cmbBlok": block.strip(),
+                f"{_REPAIR_FIELD_PREFIX}cmbKat": floor.strip(),
+                f"{_REPAIR_FIELD_PREFIX}cmbOdaNo": room.strip(),
+                f"{_REPAIR_FIELD_PREFIX}deTarih": preferred_date.strip(),
+                f"{_REPAIR_FIELD_PREFIX}teSaat": preferred_time.strip(),
+                f"{_REPAIR_FIELD_PREFIX}btnSend": "Gönder",
+            }
+        )
+
+        action_url = validate_metu_url(urljoin(str(resp.url), str(form.get("action") or resp.url)))
+        r_post = self._http.post(action_url, data=post_data)
+        r_post.raise_for_status()
+
+        out_soup = BeautifulSoup(r_post.text, "html.parser")
+        msg_text = ""
+        for sel in ("#BodyPlaceHolder_cpOtherPages_pcMessage", ".alert", ".dxpc-content"):
+            el = out_soup.select_one(sel)
+            if el and _clean(el.get_text(" ", strip=True)):
+                msg_text = _clean(el.get_text(" ", strip=True))[:400]
+                break
+
+        return {
+            "dry_run": False,
+            "submitted": True,
+            "status_code": r_post.status_code,
+            "server_message": msg_text
+            or "Arıza talebi portala iletildi; e-postanızdan takip numarasını kontrol edin.",
+            "preview": preview,
+            "_meta": freshness_meta(str(r_post.url), campus="ncc"),
         }

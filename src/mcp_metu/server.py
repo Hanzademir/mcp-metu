@@ -27,7 +27,7 @@ from mcp_metu.library import MetuLibraryClient, format_citation
 from mcp_metu.library import get_library_info as _get_library_info
 from mcp_metu.mail_client import MetuMailClient, MetuMailError, resolve_mail_footer
 from mcp_metu.moodle_client import ODTUClassClient, ODTUClassError
-from mcp_metu.ncc_intranet import MetuNccIntranetClient
+from mcp_metu.ncc_intranet import MetuNccIntranetClient, NccIntranetError
 from mcp_metu.planner import build_deadlines_ics, plan_schedule_from_sais
 from mcp_metu.profile import get_campus_profile as _load_campus_profile
 from mcp_metu.profile import resolve_campus, save_campus
@@ -1292,6 +1292,52 @@ def ncc_intranet_get_page(page_key: str) -> dict[str, Any]:
     `student_forms`, `it_faq`, `vpn_faq`.
     """
     return get_intranet_client().get_page(page_key)
+
+
+@mcp.tool()
+def ncc_repair_get_options() -> dict[str, Any]:
+    """Read-only: Fetch valid fault categories and campus buildings from the METU NCC Technical/IT Repair form."""
+    return get_intranet_client().get_repair_form_options()
+
+
+@mcp.tool()
+def ncc_submit_repair_request(
+    category: str,
+    subject: str,
+    description: str,
+    building: str,
+    phone: str,
+    subcategory: str = "",
+    block: str = "",
+    floor: str = "",
+    room: str = "",
+    preferred_date: str = "",
+    preferred_time: str = "",
+    confirm: bool = False,
+) -> dict[str, Any]:
+    """Fill and submit a METU NCC Technical/IT Repair fault ticket on portal.ncc.metu.edu.tr (dry-run unless confirm=True).
+
+    Safety: Always call with `confirm=False` first, show the preview (category, building, room, subject, description, phone)
+    to the student, and only call again with `confirm=True` after explicit confirmation. Can be disabled via MCP_METU_INTRANET_WRITES=0.
+    """
+    if not get_settings().intranet_writes_enabled:
+        raise NccIntranetError(
+            "NCC Intranet/Portal yazma araçları kapalı (MCP_METU_INTRANET_WRITES=0)."
+        )
+    return get_intranet_client().submit_repair_request(
+        category=category,
+        subject=subject,
+        description=description,
+        building=building,
+        phone=phone,
+        subcategory=subcategory,
+        block=block,
+        floor=floor,
+        room=room,
+        preferred_date=preferred_date,
+        preferred_time=preferred_time,
+        confirm=confirm,
+    )
 
 
 @mcp.prompt()

@@ -1,7 +1,7 @@
 # metu-mcp
 
 <p>
-  <img alt="Version" src="https://img.shields.io/badge/version-0.8.0-111827">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.9.0-111827">
   <img alt="Campuses" src="https://img.shields.io/badge/campus-Ankara%20%26%20NCC%20(Cyprus)-A3162D">
   <img alt="SAIS Firewall" src="https://img.shields.io/badge/SAIS-Read--Only%20Firewall-16a34a">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-2563eb">
@@ -18,7 +18,7 @@
 
 [Tam çözünürlüklü tanıtım videosu (MP4)](docs/demo.mp4)
 
-## Tüm Özellikler (v0.8.0)
+## Tüm Özellikler (v0.9.0)
 
 | Kategori | Özellikler |
 | :--- | :--- |
@@ -200,6 +200,8 @@ Kıbrıs Kampüsü için `intranet.ncc.metu.edu.tr` servislerine mevcut ODTÜ CA
 | :--- | :--- |
 | `ncc_intranet_list_services` | Libcal oda rezervasyonu, Telefon Rehberi, Yurtlar, Teknik Hizmetler, Yaz Stajı, Sinerji, BAP, Bilişim/VPN SSS ve tüm PDF el kitapçıklarını listeler |
 | `ncc_intranet_get_page` | İzinli Intranet sayfalarını (`profile`, `dorms`, `it_faq`, `vpn_faq`, `student_forms`, `technical_services`, `health_safety`, `tabldot`, `alakart`, `calendar_table`, `announcements`) okur |
+| `ncc_repair_get_options` | ODTÜ KKK Teknik & Bilişim Arıza Talep Formu'ndaki güncel kategorileri ve kampüs binalarını/yurtlarını listeler |
+| `ncc_submit_repair_request` | `portal.ncc.metu.edu.tr` üzerinden arıza/bakım talep formu doldurup gönderir (önce `confirm=False` önizleme gösterir, açık onayınla gönderir; `MCP_METU_INTRANET_WRITES=0` ile kapatılabilir) |
 | `check_for_updates` | GitHub'da daha yeni bir `metu-mcp` sürümü olup olmadığını kontrol eder |
 
 ### Akademisyenler ve Asistanlar İçin (Ankara & Kıbrıs)
