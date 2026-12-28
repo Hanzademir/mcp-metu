@@ -681,3 +681,53 @@ class CampusLifeClient:
                 campus=resolved,
             ),
         }
+
+    def get_sports_info(self, *, campus: str | None = None) -> dict[str, Any]:
+        """Get METU Ankara (rez.metu.edu.tr SKSDB sports/pool guide) or NCC Sports Center live hours."""
+        resolved: Campus = resolve_campus(campus)
+        if resolved == "ncc":
+            url = validate_metu_url(
+                "https://ncc.metu.edu.tr/tr/kampusta-yasam/spor-salonu-calisma-saatleri"
+            )
+            try:
+                resp = self._http.get(url)
+                resp.raise_for_status()
+                soup = BeautifulSoup(resp.text, "html.parser")
+                main = soup.find("main") or soup.find("article") or soup.body
+                lines = [
+                    _clean(ln)
+                    for ln in (main.get_text("\n", strip=True) if main else "").splitlines()
+                    if _clean(ln)
+                ]
+            except Exception:
+                lines = []
+            return {
+                "campus": "ncc",
+                "facility": "ODTÜ Kuzey Kıbrıs Kampüsü Spor Merkezi",
+                "details": lines[:20],
+                "links": {
+                    "hours": url,
+                    "fees": "https://ncc.metu.edu.tr/tr/kampusta-yasam/spor-merkezi-kullanim-ucretleri",
+                    "handbook_pdf": "https://intranet.ncc.metu.edu.tr/files/SPOR-MERKEZI-TR.pdf",
+                },
+                "_meta": freshness_meta(url, campus="ncc"),
+            }
+
+        rez_url = "https://rez.metu.edu.tr/"
+        return {
+            "campus": "ankara",
+            "facility": "ODTÜ Ankara SKSDB Spor Tesisleri & Havuz Rezervasyon Sistemi",
+            "facilities": [
+                "Baraka Spor Salonu (Fitness & Kondisyon)",
+                "Kapalı ve Açık Yüzme Havuzları",
+                "Açık / Kapalı Tenis Kortları",
+                "Halı Sahalar, Padel ve Pickleball Kortları",
+            ],
+            "reservation_url": rez_url,
+            "note": (
+                "Ankara spor salonu ve havuz randevuları ODTÜ SKSDB Rezervasyon Sistemi (https://rez.metu.edu.tr/) "
+                "üzerinden alınır. Giriş ekranında CAPTCHA bulunduğu için metu-mcp otomatik randevu almaz; "
+                "doğrudan resmi bağlantıdan ODTÜ kullanıcı adınızla giriş yapabilirsiniz."
+            ),
+            "_meta": freshness_meta(rez_url, campus="ankara"),
+        }

@@ -22,6 +22,18 @@ NCC_DINING_URLS = {
     "tr": "https://ncc.metu.edu.tr/tr/kampusta-yasam/alisveris-ve-yemek",
     "en": "https://ncc.metu.edu.tr/campus-life/shopping-and-dining",
 }
+NCC_MENU_API_URL = "https://yemekhane.metuncc.com/api/menu"
+NCC_MENU_WEB_URL = "https://yemekhane.metuncc.com/"
+
+_NCC_WEEKDAY_IDS = (
+    "pazartesi",
+    "sali",
+    "carsamba",
+    "persembe",
+    "cuma",
+    "cumartesi",
+    "pazar",
+)
 
 _SPACE_RE = re.compile(r"\s+")
 _MEAL_FIELD_RE = re.compile(r"views-field-field-(?:yemek-\d+|kahvalti|vejeteryan|icecek|tatli)")
@@ -120,12 +132,24 @@ class CafeteriaClient:
         lang_key = "en" if lang.lower().startswith("en") else "tr"
 
         if resolved_campus == "ncc":
-            url = validate_metu_url(NCC_DINING_URLS[lang_key])
-            resp = self._http.get(url)
-            resp.raise_for_status()
-            return self.parse_ncc_dining_html(
-                resp.text, resolved=resolved, source_url=str(resp.url)
-            )
+            # Fetch live daily menu JSON from yemekhane.metuncc.com (public, no credentials sent)
+            try:
+                api_resp = self._http.get(NCC_MENU_API_URL)
+                api_resp.raise_for_status()
+                return self.parse_ncc_menu_json(
+                    api_resp.json(),
+                    resolved=resolved,
+                    lang=lang_key,
+                    source_url=NCC_MENU_WEB_URL,
+                )
+            except Exception:
+                # Fallback to official ncc.metu.edu.tr dining venues page
+                url = validate_metu_url(NCC_DINING_URLS[lang_key])
+                resp = self._http.get(url)
+                resp.raise_for_status()
+                return self.parse_ncc_dining_html(
+                    resp.text, resolved=resolved, source_url=str(resp.url)
+                )
 
         base_url = validate_metu_url(CAFETERIA_URLS[lang_key])
         date_param = resolved.strftime("%d/%m/%Y")
@@ -172,6 +196,58 @@ class CafeteriaClient:
             },
             "has_menu": any((breakfast, lunch, dinner, cafe, faculty_club)),
             "_meta": freshness_meta(source_url, campus="ankara"),
+        }
+
+    @staticmethod
+    def parse_ncc_menu_json(
+        data: dict[str, Any],
+        *,
+        resolved: date,
+        lang: str = "tr",
+        source_url: str = NCC_MENU_WEB_URL,
+    ) -> dict[str, Any]:
+        """Parse yemekhane.metuncc.com/api/menu JSON for the target weekday into structured lunch/dinner sections."""
+        day_id = _NCC_WEEKDAY_IDS[resolved.weekday()]
+        lang_key = "en" if lang.lower().startswith("en") else "tr"
+        categories = data.get("categories") or []
+        day_cat = next((c for c in categories if str(c.get("id", "")).lower() == day_id), None)
+
+        lunch_by_sec: dict[str, list[str]] = {}
+        dinner_by_sec: dict[str, list[str]] = {}
+        day_label = day_id.title()
+
+        if isinstance(day_cat, dict):
+            title_obj = day_cat.get("title") or {}
+            day_label = str(title_obj.get(lang_key) or title_obj.get("tr") or day_label)
+            for item in day_cat.get("items") or []:
+                if not item.get("visible", True):
+                    continue
+                meal = str(item.get("meal") or "lunch").lower()
+                sec_obj = item.get("section") or {}
+                sec_name = str(sec_obj.get(lang_key) or sec_obj.get("tr") or "Diğer")
+                name_obj = item.get("name") or {}
+                dish_name = str(name_obj.get(lang_key) or name_obj.get("tr") or "").strip()
+                if not dish_name:
+                    continue
+                if item.get("soldOut"):
+                    dish_name = (
+                        f"{dish_name} (Tükendi)" if lang_key == "tr" else f"{dish_name} (Sold Out)"
+                    )
+                target_bucket = dinner_by_sec if meal == "dinner" else lunch_by_sec
+                target_bucket.setdefault(sec_name, []).append(dish_name)
+
+        return {
+            "campus": "ncc",
+            "date": resolved.isoformat(),
+            "day": day_label,
+            "source_url": source_url,
+            "updated_at": (data.get("settings") or {}).get("updatedAt"),
+            "meals": {
+                "lunch": lunch_by_sec,
+                "dinner": dinner_by_sec,
+            },
+            "has_menu": bool(lunch_by_sec or dinner_by_sec),
+            "_meta": freshness_meta(source_url, campus="ncc"),
         }
 
     @staticmethod

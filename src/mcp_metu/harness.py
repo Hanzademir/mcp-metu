@@ -29,6 +29,7 @@ HARNESS_WRITE_TOOLS: frozenset[str] = frozenset(
         "set_activity_completion",
         "mail_send_email",
         "ncc_submit_repair_request",
+        "ncc_libcal_reserve_room",
     }
 )
 

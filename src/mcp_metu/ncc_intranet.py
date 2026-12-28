@@ -526,3 +526,147 @@ class MetuNccIntranetClient:
             "preview": preview,
             "_meta": freshness_meta(str(r_post.url), campus="ncc"),
         }
+
+    @staticmethod
+    def parse_libcal_rooms_html(html: str) -> dict[str, Any]:
+        """Parse libcal_room_reservation.php 9-room hourly availability grid."""
+        soup = BeautifulSoup(html, "html.parser")
+        tbl = soup.find("table")
+        rooms: list[dict[str, Any]] = []
+        if tbl:
+            rows = tbl.find_all("tr")
+            if len(rows) > 1:
+                headers = [
+                    _clean(c.get_text(" ", strip=True)) for c in rows[0].find_all(["th", "td"])
+                ]
+                for row in rows[1:]:
+                    cells = row.find_all(["th", "td"])
+                    if not cells:
+                        continue
+                    room_name = _clean(cells[0].get_text(" ", strip=True))
+                    if not room_name:
+                        continue
+                    available: list[dict[str, str]] = []
+                    reserved: list[str] = []
+                    for idx, td in enumerate(cells[1:], start=1):
+                        slot = headers[idx] if idx < len(headers) else f"{idx - 1:02d}:00"
+                        cls = " ".join(td.get("class") or []).lower()
+                        room_id = str(td.get("data-room-id") or td.get("data-room") or "")
+                        if (
+                            "available" in cls
+                            or "free" in cls
+                            or (
+                                "closed" not in cls
+                                and "reserved" not in cls
+                                and td.find(["a", "button"])
+                            )
+                        ):
+                            available.append({"slot": slot, "room_id": room_id})
+                        elif "reserved" in cls:
+                            reserved.append(slot)
+                    rooms.append(
+                        {
+                            "room": room_name,
+                            "available_count": len(available),
+                            "available_slots": available,
+                            "reserved_slots": reserved,
+                        }
+                    )
+        return {
+            "room_count": len(rooms),
+            "rooms": rooms,
+            "rules": (
+                "ODTÜ KKK Kütüphanesi'nde 9 grup çalışma odası (L-111..L-119) vardır. "
+                "En az 3 kişilik gruplar, günde en fazla ardışık 2 saat (1'er saatlik dilimler) rezervasyon yapabilir."
+            ),
+        }
+
+    def check_libcal_rooms(self, *, reservation_date: str | None = None) -> dict[str, Any]:
+        """Read-only: Check NCC Library Group Study Room (L-111..L-119) availability for a date (YYYY-MM-DD)."""
+        url = f"{INTRANET_BASE_URL}/libcal_room_reservation.php"
+        resp = self._cas_get(url)
+        if reservation_date and reservation_date.strip():
+            resp = self._http.post(
+                validate_metu_url(url),
+                data={"reservation_date": reservation_date.strip()},
+            )
+            resp.raise_for_status()
+        parsed = self.parse_libcal_rooms_html(resp.text)
+        return {
+            "campus": "ncc",
+            "reservation_date": (reservation_date or "today").strip(),
+            **parsed,
+            "_meta": freshness_meta(str(resp.url), campus="ncc"),
+        }
+
+    def reserve_libcal_room(
+        self,
+        *,
+        room_id: str,
+        reservation_date: str,
+        slot_time: str,
+        name: str,
+        surname: str,
+        email: str,
+        telephone: str,
+        student_numbers: list[str],
+        confirm: bool = False,
+    ) -> dict[str, Any]:
+        """Dry-run or submit a METU NCC Library Group Study Room reservation on libcal_room_reservation.php."""
+        clean_nos = [s.strip() for s in student_numbers if s and s.strip()]
+        if len(clean_nos) < 3:
+            raise ValueError(
+                "ODTÜ KKK Kütüphanesi kuralı gereği grup çalışma odası için en az 3 öğrenci numarası (`student_numbers`) gereklidir."
+            )
+        url = f"{INTRANET_BASE_URL}/libcal_room_reservation.php"
+        preview = {
+            "room_id": room_id.strip(),
+            "reservation_date": reservation_date.strip(),
+            "slot_time": slot_time.strip(),
+            "name": name.strip(),
+            "surname": surname.strip(),
+            "email": email.strip(),
+            "telephone": telephone.strip(),
+            "student_numbers": clean_nos,
+            "target_url": url,
+        }
+        if not confirm:
+            return {
+                "dry_run": True,
+                "action": "ncc_libcal_reserve_room",
+                "preview": preview,
+                "instruction": "Rezervasyon önizlemesini kullanıcıya gösterin; açık onaydan sonra `confirm=True` ile gönderin.",
+            }
+
+        self._cas_get(url)
+        post_data: list[tuple[str, str]] = [
+            ("room_id", room_id.strip()),
+            ("reservation_date", reservation_date.strip()),
+            ("date", reservation_date.strip()),
+            ("slot_time", slot_time.strip()),
+            ("time", slot_time.strip()),
+            ("name", name.strip()),
+            ("surname", surname.strip()),
+            ("email", email.strip()),
+            ("telephone", telephone.strip()),
+        ]
+        for sno in clean_nos:
+            post_data.append(("student_no[]", sno))
+
+        r_post = self._http.post(validate_metu_url(url), data=post_data)
+        r_post.raise_for_status()
+        out_soup = BeautifulSoup(r_post.text, "html.parser")
+        alert = out_soup.select_one(".alert, .alert-success, .alert-danger")
+        msg = (
+            _clean(alert.get_text(" ", strip=True))[:300]
+            if alert
+            else "Rezervasyon talebi Libcal sistemine iletildi."
+        )
+        return {
+            "dry_run": False,
+            "submitted": True,
+            "status_code": r_post.status_code,
+            "server_message": msg,
+            "preview": preview,
+            "_meta": freshness_meta(str(r_post.url), campus="ncc"),
+        }

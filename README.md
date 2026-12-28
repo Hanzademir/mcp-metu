@@ -1,7 +1,7 @@
 # metu-mcp
 
 <p>
-  <img alt="Version" src="https://img.shields.io/badge/version-0.10.0-111827">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.11.0-111827">
   <img alt="Campuses" src="https://img.shields.io/badge/campus-Ankara%20%26%20NCC%20(Cyprus)-A3162D">
   <img alt="SAIS Firewall" src="https://img.shields.io/badge/SAIS-Read--Only%20Firewall-16a34a">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-2563eb">
@@ -18,7 +18,7 @@
 
 [Tam çözünürlüklü tanıtım videosu (MP4)](docs/demo.mp4)
 
-## Tüm Özellikler (v0.10.0)
+## Tüm Özellikler (v0.11.0)
 
 | Kategori | Özellikler |
 | :--- | :--- |
@@ -104,7 +104,8 @@ Her araç kampüs profiline göre Ankara ve Kıbrıs için ayrı resmi kaynaklar
 
 | Araç | Ankara Kampüsü | Kuzey Kıbrıs Kampüsü (NCC) |
 | :--- | :--- | :--- |
-| `get_cafeteria_menu` | `kafeterya.metu.edu.tr` günlük kahvaltı, öğle, akşam, vejetaryen menü ve aylık PDF | `ncc.metu.edu.tr` kampüs yemekhane, yurt kantinleri, kafeler ve Macro Market bilgileri |
+| `get_cafeteria_menu` | `kafeterya.metu.edu.tr` günlük kahvaltı, öğle, akşam, vejetaryen menü ve aylık PDF | `yemekhane.metuncc.com` canlı günlük öğle/akşam KKK yemekhane menüsü (TR/EN) + kantinler |
+| `get_sports_info` | ODTÜ SKSDB Spor & Havuz (`rez.metu.edu.tr`) tesis/randevu rehberi | `ncc.metu.edu.tr` canlı Spor Merkezi çalışma saatleri, ücretler & rehber |
 | `get_transport_info` | `ring.metu.edu.tr/ring.json` canlı GPS ring konumları + ring hat rehberi | `ncc.metu.edu.tr` Kalkanlı/Güzelyurt ring, Ercan KİBHAŞ ve feribot ulaşım rehberi |
 | `get_mediko_info` | `srm.metu.edu.tr` canlı doktor nöbet/burada listesi (branş ve `on_duty_only` filtresiyle) | `ncc.metu.edu.tr` Mediko muayene saatleri, poliklinik/doktor ve acil telefonları |
 | `get_campus_announcements` | `metu.edu.tr/tr/rss.xml` güncel ana site duyuruları | `ncc.metu.edu.tr` güncel kampüs duyuruları ve etkinlikleri |
@@ -201,6 +202,8 @@ Kıbrıs Kampüsü için `intranet.ncc.metu.edu.tr` servislerine mevcut ODTÜ CA
 | :--- | :--- |
 | `ncc_intranet_list_services` | Libcal oda rezervasyonu, Telefon Rehberi, Yurtlar, Teknik Hizmetler, Yaz Stajı, Sinerji, BAP, Bilişim/VPN SSS ve tüm PDF el kitapçıklarını listeler |
 | `ncc_intranet_get_page` | İzinli Intranet sayfalarını (`profile`, `dorms`, `it_faq`, `vpn_faq`, `student_forms`, `technical_services`, `health_safety`, `tabldot`, `alakart`, `calendar_table`, `announcements`) okur |
+| `ncc_libcal_check_rooms` | ODTÜ KKK Kütüphanesi'ndeki 9 grup çalışma odasının (`L-111`..`L-119`) saatlik doluluk durumunu gösterir |
+| `ncc_libcal_reserve_room` | Intranet Libcal üzerinden en az 3 kişilik grup çalışma odası rezervasyonu yapar (önce `confirm=False` önizleme gösterir) |
 | `ncc_repair_get_options` | ODTÜ KKK Teknik & Bilişim Arıza Talep Formu'ndaki güncel kategorileri ve kampüs binalarını/yurtlarını listeler |
 | `ncc_submit_repair_request` | `portal.ncc.metu.edu.tr` üzerinden arıza/bakım talep formu doldurup gönderir (önce `confirm=False` önizleme gösterir, açık onayınla gönderir; `MCP_METU_INTRANET_WRITES=0` ile kapatılabilir) |
 | `check_for_updates` | GitHub'da daha yeni bir `metu-mcp` sürümü olup olmadığını kontrol eder |

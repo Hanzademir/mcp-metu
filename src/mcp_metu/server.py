@@ -61,8 +61,9 @@ mcp = FastMCP(
         "the next exam or export deadlines to .ics; after building a PDF/summary: offer to email it to their "
         "METU inbox or review the next course; after checking transcript/grades: offer a target CGPA simulation "
         "or next-semester conflict-free schedule plan; after checking dorm/campus info: offer to file an NCC "
-        "Intranet repair ticket or check dining/ring). Keep it concise and never execute write actions without "
-        "explicit user confirmation."
+        "Intranet repair ticket, reserve a library group study room, check sports hours, or suggest something "
+        "from today's cafeteria menu (including live NCC menu at https://yemekhane.metuncc.com/)). Keep it "
+        "concise and never execute write actions without explicit user confirmation."
     ),
 )
 
@@ -849,6 +850,12 @@ def get_official_links(
 
 
 @mcp.tool()
+def get_sports_info(campus: str | None = None) -> dict[str, Any]:
+    """Get METU Ankara SKSDB sports/pool reservation guide (rez.metu.edu.tr) or live NCC Sports Center hours."""
+    return get_campus_life_client().get_sports_info(campus=campus)
+
+
+@mcp.tool()
 def calculate_gpa(
     courses: list[dict[str, Any]],
     previous_cgpa: float | None = None,
@@ -1306,6 +1313,45 @@ def ncc_intranet_get_page(page_key: str) -> dict[str, Any]:
 def ncc_repair_get_options() -> dict[str, Any]:
     """Read-only: Fetch valid fault categories and campus buildings from the METU NCC Technical/IT Repair form."""
     return get_intranet_client().get_repair_form_options()
+
+
+@mcp.tool()
+def ncc_libcal_check_rooms(reservation_date: str | None = None) -> dict[str, Any]:
+    """Read-only: Check METU NCC Library Group Study Room (L-111..L-119) hourly availability via Intranet Libcal."""
+    return get_intranet_client().check_libcal_rooms(reservation_date=reservation_date)
+
+
+@mcp.tool()
+def ncc_libcal_reserve_room(
+    room_id: str,
+    reservation_date: str,
+    slot_time: str,
+    name: str,
+    surname: str,
+    email: str,
+    telephone: str,
+    student_numbers: list[str],
+    confirm: bool = False,
+) -> dict[str, Any]:
+    """Book a METU NCC Library Group Study Room (L-111..L-119) on Intranet Libcal (dry-run unless confirm=True).
+
+    Requires at least 3 student numbers (`student_numbers`). Always preview with `confirm=False` first.
+    """
+    if not get_settings().intranet_writes_enabled:
+        raise NccIntranetError(
+            "NCC Intranet/Portal yazma araçları kapalı (MCP_METU_INTRANET_WRITES=0)."
+        )
+    return get_intranet_client().reserve_libcal_room(
+        room_id=room_id,
+        reservation_date=reservation_date,
+        slot_time=slot_time,
+        name=name,
+        surname=surname,
+        email=email,
+        telephone=telephone,
+        student_numbers=student_numbers,
+        confirm=confirm,
+    )
 
 
 @mcp.tool()

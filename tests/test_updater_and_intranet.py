@@ -153,3 +153,84 @@ def test_ncc_repair_form_options_dry_run_and_kill_switch(monkeypatch):
     finally:
         server.set_intranet_client(None)
         client.close()
+
+
+def test_ncc_yemekhane_json_libcal_and_sports():
+    from datetime import date
+
+    from mcp_metu.cafeteria import CafeteriaClient
+    from mcp_metu.campus_life import CampusLifeClient
+
+    sample_menu = {
+        "settings": {"updatedAt": "2026-10-04T11:20:26Z"},
+        "categories": [
+            {
+                "id": "pazartesi",
+                "title": {"tr": "Pazartesi", "en": "Monday"},
+                "items": [
+                    {
+                        "meal": "lunch",
+                        "section": {"tr": "Ana Yemekler", "en": "Main Courses"},
+                        "name": {"tr": "Fırında Makarna", "en": "Baked Pasta"},
+                        "visible": True,
+                        "soldOut": False,
+                    },
+                    {
+                        "meal": "dinner",
+                        "section": {"tr": "Çorbalar", "en": "Soups"},
+                        "name": {"tr": "Mercimek Çorbası", "en": "Lentil Soup"},
+                        "visible": True,
+                        "soldOut": True,
+                    },
+                ],
+            }
+        ],
+    }
+    parsed_menu = CafeteriaClient.parse_ncc_menu_json(
+        sample_menu, resolved=date(2026, 12, 28), lang="tr"
+    )
+    assert parsed_menu["campus"] == "ncc"
+    assert parsed_menu["day"] == "Pazartesi"
+    assert parsed_menu["meals"]["lunch"]["Ana Yemekler"] == ["Fırında Makarna"]
+    assert "Tükendi" in parsed_menu["meals"]["dinner"]["Çorbalar"][0]
+
+    libcal_html = """
+    <html><body><table>
+      <tr><th>Oda Adı / Saat</th><th>09:00</th><th>10:00</th></tr>
+      <tr><td>L-111</td><td class="available" data-room-id="1"></td><td class="reserved_other"></td></tr>
+    </table></body></html>
+    """
+    rooms = MetuNccIntranetClient.parse_libcal_rooms_html(libcal_html)
+    assert rooms["room_count"] == 1
+    assert rooms["rooms"][0]["room"] == "L-111"
+    assert rooms["rooms"][0]["available_count"] == 1
+    assert rooms["rooms"][0]["reserved_slots"] == ["10:00"]
+
+    c = MetuNccIntranetClient()
+    with pytest.raises(ValueError, match="en az 3"):
+        c.reserve_libcal_room(
+            room_id="1",
+            reservation_date="2026-12-29",
+            slot_time="10:00",
+            name="Ali",
+            surname="Veli",
+            email="e123456@metu.edu.tr",
+            telephone="05331234567",
+            student_numbers=["277776", "277777"],
+            confirm=False,
+        )
+    preview = c.reserve_libcal_room(
+        room_id="1",
+        reservation_date="2026-12-29",
+        slot_time="10:00",
+        name="Ali",
+        surname="Veli",
+        email="e123456@metu.edu.tr",
+        telephone="05331234567",
+        student_numbers=["277776", "277777", "277778"],
+        confirm=False,
+    )
+    assert preview["dry_run"] is True
+
+    ank_sports = CampusLifeClient().get_sports_info(campus="ankara")
+    assert ank_sports["reservation_url"] == "https://rez.metu.edu.tr/"
